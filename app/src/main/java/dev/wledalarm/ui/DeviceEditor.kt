@@ -14,7 +14,11 @@ import dev.wledalarm.wled.DeviceAddress
  * Edits the stored light list. Storage keeps at least one entry, possibly blank; the UI only shows
  * entries with an address, so a blank entry is reused by the next added light.
  */
-internal class DeviceEditor(private val store: SettingsStore, private val clearDeviceResults: () -> Unit) {
+internal class DeviceEditor(
+    private val store: SettingsStore,
+    private val clearDeviceResults: () -> Unit,
+    private val onSaved: () -> Unit
+) {
     var settings by mutableStateOf(store.read())
         private set
     var selected by mutableIntStateOf(0)
@@ -74,8 +78,13 @@ internal class DeviceEditor(private val store: SettingsStore, private val clearD
         save(settings.copy(isEnabled = enabled))
     }
 
+    fun setSunriseMinutes(minutes: Int) {
+        if (minutes in AppSettings.SUNRISE_MINUTE_OPTIONS) save(settings.copy(sunriseMinutes = minutes))
+    }
+
     private fun save(updated: AppSettings) {
         settings = updated
         store.save(updated)
+        onSaved()
     }
 }

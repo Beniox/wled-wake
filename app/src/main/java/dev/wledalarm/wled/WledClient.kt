@@ -49,6 +49,23 @@ class WledClient(
         }
     }
 
+    /**
+     * Starts WLED's built-in sunrise (nightlight mode 3). WLED runs a sunset instead when the light is on,
+     * so the same request switches it off first; "bri" is parsed before "on", which stores the brightness
+     * the sunrise ends at (WLED's briLast). WLED caps the sunrise effect at [MAX_SUNRISE_MINUTES].
+     */
+    fun startSunrise(address: DeviceAddress, brightness: Int, minutes: Int): WledResult {
+        val error = when {
+            brightness !in MIN_BRIGHTNESS..MAX_BRIGHTNESS -> "Invalid brightness"
+            minutes !in 1..MAX_SUNRISE_MINUTES -> "Invalid sunrise duration"
+            else -> null
+        }
+        if (error != null) return WledResult.Failure(error)
+        return request(address.stateUri().toURL(), buildSunriseBody(brightness, minutes)) { response ->
+            response.optBoolean("success", false)
+        }
+    }
+
     suspend fun applyPreset(address: DeviceAddress, presetId: Int, brightness: Int): WledResult {
         val url = address.stateUri().toURL()
         return PresetActivation { body, valid ->
@@ -77,15 +94,11 @@ class WledClient(
     ): WledResult {
         val connection = openConnection(url, body, timeouts)
         return try {
-            writeBody(connection, body)
+            if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             readResponse(connection, valid)
         } finally {
             connection.disconnect()
         }
-    }
-
-    private fun writeBody(connection: HttpURLConnection, body: String?) {
-        if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
     }
 
     private fun openConnection(url: URL, body: String?, timeouts: RequestTimeouts): HttpURLConnection =
@@ -116,7 +129,13 @@ class WledClient(
         private val PRESET_REQUEST_TIMEOUTS = RequestTimeouts(550, 700)
         private const val HTTP_OK_MIN = 200
         private const val HTTP_OK_MAX = 299
+        const val MAX_SUNRISE_MINUTES = 60
+        private const val NIGHTLIGHT_SUNRISE_MODE = 3
+
         fun buildTurnOnBody(brightness: Int): String = "{\"on\":true,\"bri\":$brightness}"
+
+        fun buildSunriseBody(brightness: Int, minutes: Int): String =
+            """{"on":false,"bri":$brightness,"nl":{"on":true,"dur":$minutes,"mode":$NIGHTLIGHT_SUNRISE_MODE}}"""
     }
 }
 

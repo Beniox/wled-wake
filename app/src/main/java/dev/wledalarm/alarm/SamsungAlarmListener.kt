@@ -35,6 +35,16 @@ class SamsungAlarmListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val eventMutex = Mutex()
 
+    // Android may deliver NEXT_ALARM_CLOCK_CHANGED only to runtime receivers, so Samsung Clock activity
+    // seen here also re-plans the sunrise, e.g. after an alarm is dismissed. This only reads local state.
+    override fun onListenerConnected() {
+        SunriseScheduler(this).update()
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (sbn.packageName == SamsungAlarmClassifier.SAMSUNG_CLOCK) SunriseScheduler(this).update()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName != SamsungAlarmClassifier.SAMSUNG_CLOCK) return
         val notification = sbn.notification

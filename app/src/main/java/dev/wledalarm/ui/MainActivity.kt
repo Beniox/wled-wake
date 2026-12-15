@@ -8,9 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,6 +19,9 @@ import androidx.core.content.ContextCompat
 import dev.wledalarm.alarm.NextAlarm
 import dev.wledalarm.alarm.NextAlarmReader
 import dev.wledalarm.alarm.SamsungAlarmListener
+import dev.wledalarm.alarm.SunriseScheduler
+import dev.wledalarm.platform.SystemSettings
+import dev.wledalarm.settings.DiagnosticLog
 import dev.wledalarm.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,26 +35,31 @@ class MainActivity : ComponentActivity() {
 
     private val store by lazy { SettingsStore(this) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val systemSettings = SystemSettings(this)
     private var permissionGranted by mutableStateOf(false)
-    private var lastEvent by mutableStateOf("")
-    private var lastResult by mutableStateOf("")
+    private var diagnostics by mutableStateOf(DiagnosticLog())
     private var appearance by mutableStateOf(Appearance.SYSTEM)
     private var nextAlarm by mutableStateOf<NextAlarm?>(null)
+    private var sunrise by mutableStateOf(SunriseState())
     private val nextAlarmReader by lazy { NextAlarmReader(this) }
+    private val sunriseScheduler by lazy { SunriseScheduler(this) }
     private val nextAlarmReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            nextAlarm = nextAlarmReader.read()
+            refreshSchedule()
         }
     }
     private val wledSetup: WledSetup by lazy {
         WledSetup(applicationContext, scope, currentDevice = { editor.device }, onNameFound = editor::nameLight)
     }
-    private val editor: DeviceEditor by lazy { DeviceEditor(store) { wledSetup.clearDeviceResults() } }
+    private val editor: DeviceEditor by lazy {
+        DeviceEditor(store, clearDeviceResults = { wledSetup.clearDeviceResults() }, onSaved = { refreshSchedule() })
+    }
     private val diagnosticListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshDiagnostics() }
     private val actions by lazy {
         ScreenActions(
             editor = editor,
-            onPermissionClick = ::openNotificationAccess,
+            onPermissionClick = systemSettings::openNotificationAccess,
+            onExactAlarmClick = systemSettings::openExactAlarmAccess,
             onTestClick = wledSetup::testConnection,
             onCheckDevice = wledSetup::checkDevice,
             onDiscover = wledSetup::discover,
@@ -61,7 +67,7 @@ class MainActivity : ComponentActivity() {
             onLoadPresets = wledSetup::loadPresets,
             onPreview = wledSetup::preview,
             onResolveNames = wledSetup::resolveNames,
-            onAppSettings = ::openAppSettings,
+            onAppSettings = systemSettings::openAppDetails,
             onAppearanceChange = ::changeAppearance
         )
     }
@@ -78,11 +84,11 @@ class MainActivity : ComponentActivity() {
                     settings = editor.settings,
                     selectedDevice = editor.selected,
                     permissionGranted = permissionGranted,
-                    lastEvent = lastEvent,
-                    lastResult = lastResult,
+                    diagnostics = diagnostics,
                     setup = wledSetup.state,
                     appearance = appearance,
-                    nextAlarm = nextAlarm
+                    nextAlarm = nextAlarm,
+                    sunrise = sunrise
                 )
                 MainScreen(state, actions)
             }
@@ -98,7 +104,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         store.observe(diagnosticListener)
         refreshDiagnostics()
-        // Only needed while visible; the alarm automation itself does not depend on this schedule.
+        // Only needed while visible: the sunrise timer is also re-planned by SunriseReceiver and the listener.
         val filter = IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
         ContextCompat.registerReceiver(this, nextAlarmReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
@@ -112,23 +118,20 @@ class MainActivity : ComponentActivity() {
 
     private fun refresh() {
         refreshDiagnostics()
-        nextAlarm = nextAlarmReader.read()
+        refreshSchedule()
         val manager = getSystemService(NotificationManager::class.java)
         val listener = ComponentName(this, SamsungAlarmListener::class.java)
         permissionGranted = manager.isNotificationListenerAccessGranted(listener)
     }
 
+    /** Re-reads the next alarm and re-plans the sunrise timer, so the screen shows what is really scheduled. */
+    private fun refreshSchedule() {
+        nextAlarm = nextAlarmReader.read()
+        sunrise = SunriseState(plan = sunriseScheduler.update(), canScheduleExact = sunriseScheduler.canScheduleExact())
+    }
+
     private fun refreshDiagnostics() {
-        lastEvent = store.lastEvent()
-        lastResult = store.lastResult()
-    }
-
-    private fun openNotificationAccess() {
-        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-    }
-
-    private fun openAppSettings() {
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        diagnostics = store.diagnostics()
     }
 
     private fun changeAppearance(selection: Appearance) {

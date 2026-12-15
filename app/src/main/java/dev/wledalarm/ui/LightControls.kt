@@ -1,10 +1,13 @@
 package dev.wledalarm.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -14,11 +17,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.wledalarm.R
 import dev.wledalarm.settings.DeviceSettings
@@ -29,39 +35,57 @@ import kotlin.math.roundToInt
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
-internal fun EffectPicker(state: ScreenState, actions: ScreenActions) {
-    val device = state.device
-    var isOpen by remember(state.selectedDevice) { mutableStateOf(false) }
-    val presetId = device.presetId
-    val selection = presetId?.let { presetName(state.setup.presets, it) }
-        ?: stringResource(R.string.keep_current_preset)
+internal fun PresetPicker(
+    device: DeviceSettings,
+    setup: WledSetupState,
+    onLoad: () -> Unit,
+    onSelect: (WledPreset?) -> Unit
+) {
+    var isOpen by remember { mutableStateOf(false) }
+    val selection = presetLabel(device, setup.presets)
     Box {
         SettingRow(
-            label = stringResource(R.string.effect),
+            label = stringResource(R.string.preset),
             onClick = {
-                if (state.setup.presets == null) actions.onLoadPresets()
+                if (setup.presets == null) onLoad()
                 isOpen = true
             }
         ) {
-            Text(selection, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.weight(2f, fill = false)
+            ) {
+                Text(
+                    selection,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+            }
         }
         DropdownMenu(isOpen, { isOpen = false }, modifier = Modifier.heightIn(max = 360.dp)) {
-            EffectOptions(state.setup) { selected ->
+            PresetOptions(setup) { selected ->
                 isOpen = false
-                actions.editor.update(device.copy(presetId = selected))
+                onSelect(selected)
             }
         }
     }
 }
 
 @Composable
-private fun presetName(presets: List<WledPreset>?, presetId: Int): String =
-    presets?.firstOrNull { it.id == presetId }?.name?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.preset_number, presetId)
+internal fun presetLabel(device: DeviceSettings, presets: List<WledPreset>? = null): String {
+    val presetId = device.presetId ?: return stringResource(R.string.keep_current_preset)
+    return presets?.firstOrNull { it.id == presetId }?.name?.takeIf { it.isNotBlank() }
+        ?: device.presetName.ifBlank { stringResource(R.string.preset_number, presetId) }
+}
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
-private fun EffectOptions(setup: WledSetupState, onSelect: (Int?) -> Unit) {
+private fun PresetOptions(setup: WledSetupState, onSelect: (WledPreset?) -> Unit) {
     DropdownMenuItem(text = { Text(stringResource(R.string.keep_current_preset)) }, onClick = { onSelect(null) })
     val presets = setup.presets.orEmpty()
     val message = when {
@@ -77,7 +101,7 @@ private fun EffectOptions(setup: WledSetupState, onSelect: (Int?) -> Unit) {
     presets.forEach { preset ->
         DropdownMenuItem(
             text = { Text(preset.name.ifBlank { stringResource(R.string.preset_number, preset.id) }) },
-            onClick = { onSelect(preset.id) }
+            onClick = { onSelect(preset) }
         )
     }
 }
@@ -85,7 +109,7 @@ private fun EffectOptions(setup: WledSetupState, onSelect: (Int?) -> Unit) {
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
 internal fun BrightnessControl(device: DeviceSettings, onChange: (Int) -> Unit) {
-    // Kept locally while dragging and saved once on release, instead of writing settings on every frame.
+    // Keep the thumb responsive and update the draft when the user releases it.
     var position by remember(device.brightness) { mutableFloatStateOf(device.brightness.toFloat()) }
     val percent = stringResource(R.string.brightness_value, brightnessPercent(position.roundToInt()))
     val label = stringResource(R.string.brightness)

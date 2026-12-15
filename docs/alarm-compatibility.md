@@ -18,14 +18,18 @@ Record the phone model, Android and One UI versions, Clock version, WLED firmwar
 | Return after granting notification access | The banner disappears and **Setup** shows Alarm detection as allowed. Diagnostics shows the permission status. |
 | Select Dark or Light, then reopen the app | The choice persists and the app controls, menus, dialogs and system bar icons remain legible. System follows the phone's theme. |
 | Tap **Add light** with a WLED controller advertising mDNS | Searching starts automatically. The controller appears by name and is added with one tap. A network without a discoverable controller still offers manual entry. |
-| Open **Effect**, then select a preset with a different saved brightness | The picker loads saved presets automatically. The selected ID survives reopening the app. When an alarm rings, WLED uses the preset's colors and effects and the app's brightness. **Current look** changes brightness while leaving current colors and effects in place. |
+| Open **Preset**, choose a preset, change brightness, and tap **Save** | The Lights list shows the saved preset and brightness. When an alarm rings, WLED uses the preset's colors and effects and the app's brightness. **Keep current look** changes brightness while leaving current colors and effects in place. |
 | Upgrade with one configured controller, then add a second | The first light keeps its address, brightness or preset, and the global alarm switch retains its state. Choose a different look for the second light and verify both settings after reopening. |
 | With two configured controllers, ring a screen-off alarm | Each reachable controller applies its own action. Repeat with one controller disconnected. Diagnostics shows the outcome for each configured address that was attempted. |
 | Schedule, edit, disable or delete an alarm | The light stays unchanged. The next alarm under **Alarm lights** updates while the app is open. |
 | Ring an alarm with the screen on, then with the phone locked and screen off | The chosen brightness or preset applies once per alarm. Separate the two tests by more than two minutes. |
 | Run a Samsung Clock timer to completion | The light stays unchanged. |
 | Open Diagnostics after the connection check or **Test** | The dialog shows the previous alarm result. The connection and test results stay in the light sheet. |
-| Tap **Test** with a preset selected | The light shows the preset at the chosen brightness, as an alarm would. |
+| Change the preset or brightness and tap **Preview on light**, then dismiss the sheet | The light shows the preview immediately. Reopening the sheet shows the previously saved alarm settings. |
+| Choose a sunrise length without Alarms & reminders permission | Android's permission screen opens. Until it is granted, the card shows **Needs alarm permission**. |
+| Set a 10 minute sunrise for an alarm 15 minutes away, lock the phone, screen off | The card shows the start time. The light switches to WLED's sunrise effect at that time and reaches the set brightness at the alarm. At ring time the chosen preset or brightness applies. Diagnostics shows **Last sunrise** with the result per light. |
+| Move or delete the alarm in Samsung Clock after a sunrise is planned, with the app closed | No sunrise at the old time. Record whether the new time was picked up without opening the app. |
+| Reboot with a sunrise planned | The sunrise still starts (after the first unlock). |
 | Disconnect WLED from the network and ring an alarm | The app records the failure and leaves the light unchanged if WLED comes back later. |
 | Repeat after reboot, removal from recents, battery saver and long idle | Record delivery and WLED behavior for each condition. Test after the first unlock following reboot. |
 

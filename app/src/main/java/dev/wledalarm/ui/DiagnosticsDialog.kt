@@ -28,8 +28,9 @@ internal fun DiagnosticsDialog(state: ScreenState, actions: ScreenActions, onDis
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 DiagnosticEntry(stringResource(R.string.access_row), access)
-                DiagnosticEntry(stringResource(R.string.last_event), state.lastEvent.ifBlank { empty })
-                DiagnosticEntry(stringResource(R.string.last_result), state.lastResult.ifBlank { empty })
+                DiagnosticEntry(stringResource(R.string.last_event), state.diagnostics.lastEvent.ifBlank { empty })
+                DiagnosticEntry(stringResource(R.string.last_result), state.diagnostics.lastResult.ifBlank { empty })
+                DiagnosticEntry(stringResource(R.string.last_sunrise), state.diagnostics.lastSunrise.ifBlank { empty })
                 TextButton(onClick = actions.onPermissionClick) { Text(stringResource(R.string.manage_access)) }
                 TextButton(onClick = actions.onAppSettings) { Text(stringResource(R.string.open_app_settings)) }
             }

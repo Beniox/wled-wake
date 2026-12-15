@@ -54,6 +54,23 @@ class WledClientTest {
         assertEquals("GET", connection.requestMethod)
     }
 
+    @Test fun startsSunriseFromOffWithTargetBrightness() {
+        val connection = FakeConnection()
+
+        assertEquals(WledResult.Success, WledClient { connection }.startSunrise(address, 200, 20))
+        assertEquals(
+            """{"on":false,"bri":200,"nl":{"on":true,"dur":20,"mode":3}}""",
+            connection.sent.toString()
+        )
+    }
+
+    @Test fun rejectsSunriseLongerThanWledSupports() {
+        val connection = FakeConnection()
+
+        assertTrue(WledClient { connection }.startSunrise(address, 200, 61) is WledResult.Failure)
+        assertEquals("", connection.sent.toString())
+    }
+
     @Test fun readsConfiguredNameFromDeviceInfo() {
         val client = WledClient { FakeConnection(response = """{"ver":"0.15.0","name":" Bedroom "}""") }
 

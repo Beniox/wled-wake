@@ -20,6 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,33 +44,38 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.wledalarm.R
 import dev.wledalarm.alarm.NextAlarm
+import dev.wledalarm.automation.SunrisePlan
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.DeviceSettings
+import dev.wledalarm.settings.DiagnosticLog
 import dev.wledalarm.wled.DeviceAddress
 
 internal data class ScreenState(
     val settings: AppSettings,
     val selectedDevice: Int,
     val permissionGranted: Boolean,
-    val lastEvent: String,
-    val lastResult: String,
+    val diagnostics: DiagnosticLog,
     val setup: WledSetupState,
     val appearance: Appearance,
-    val nextAlarm: NextAlarm?
+    val nextAlarm: NextAlarm?,
+    val sunrise: SunriseState
 ) {
     val device: DeviceSettings get() = settings.devices[selectedDevice]
     val progress: SetupProgress get() = SetupProgress.of(settings, permissionGranted)
 }
 
+internal data class SunriseState(val plan: SunrisePlan? = null, val canScheduleExact: Boolean = true)
+
 internal data class ScreenActions(
     val editor: DeviceEditor,
     val onPermissionClick: () -> Unit,
+    val onExactAlarmClick: () -> Unit,
     val onTestClick: () -> Unit,
     val onCheckDevice: () -> Unit,
     val onDiscover: () -> Unit,
     val onStopDiscovery: () -> Unit,
     val onLoadPresets: () -> Unit,
-    val onPreview: () -> Unit,
+    val onPreview: (DeviceSettings) -> Unit,
     val onResolveNames: (List<DeviceAddress>) -> Unit,
     val onAppSettings: () -> Unit,
     val onAppearanceChange: (Appearance) -> Unit
@@ -93,7 +99,7 @@ internal fun MainScreen(state: ScreenState, actions: ScreenActions) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (!state.permissionGranted) AccessWarning(actions.onPermissionClick)
-            AlarmSwitchCard(state, actions.editor::setAlarmEnabled)
+            AlarmSwitchCard(state, actions)
             LightsSection(
                 state = state,
                 onEdit = { index ->
@@ -187,7 +193,7 @@ private fun AccessWarning(onAllow: () -> Unit) {
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
-private fun AlarmSwitchCard(state: ScreenState, onToggle: (Boolean) -> Unit) {
+private fun AlarmSwitchCard(state: ScreenState, actions: ScreenActions) {
     val isOn = state.settings.isEnabled
     val isActive = state.progress.status(isOn) == SyncStatus.ACTIVE
     val colors = if (isActive) {
@@ -200,26 +206,34 @@ private fun AlarmSwitchCard(state: ScreenState, onToggle: (Boolean) -> Unit) {
     }
     val canToggle = isOn || state.progress.isComplete
     Card(modifier = Modifier.fillMaxWidth(), colors = colors) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 80.dp)
-                .padding(vertical = 12.dp)
-                .toggleable(value = isOn, enabled = canToggle, role = Role.Switch, onValueChange = onToggle)
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.sync_switch), style = MaterialTheme.typography.titleLarge)
-                state.nextAlarm?.let { alarm ->
-                    Text(
-                        text = stringResource(R.string.next_alarm, formatAlarmTime(alarm)),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+        AlarmSwitchRow(state, canToggle, actions.editor::setAlarmEnabled)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SunriseRow(state, actions)
+    }
+}
+
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Composable
+private fun AlarmSwitchRow(state: ScreenState, canToggle: Boolean, onToggle: (Boolean) -> Unit) {
+    val isOn = state.settings.isEnabled
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 80.dp)
+            .toggleable(value = isOn, enabled = canToggle, role = Role.Switch, onValueChange = onToggle)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.sync_switch), style = MaterialTheme.typography.titleLarge)
+            state.nextAlarm?.let { alarm ->
+                Text(
+                    text = stringResource(R.string.next_alarm, formatAlarmTime(alarm.triggerAtMillis)),
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
-            Switch(checked = isOn, onCheckedChange = null, enabled = canToggle)
         }
+        Switch(checked = isOn, onCheckedChange = null, enabled = canToggle)
     }
 }
 
@@ -235,8 +249,8 @@ internal fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun formatAlarmTime(alarm: NextAlarm): String {
+internal fun formatAlarmTime(alarmAtMillis: Long): String {
     val context = LocalContext.current
     val flags = DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY
-    return DateUtils.formatDateTime(context, alarm.triggerAtMillis, flags)
+    return DateUtils.formatDateTime(context, alarmAtMillis, flags)
 }

@@ -16,6 +16,12 @@
     <!-- Main screen -->
     <string name="sync_switch">Alarm lights</string>
     <string name="next_alarm">Next alarm %1$s</string>
+    <string name="sunrise">Sunrise</string>
+    <string name="sunrise_off">Off</string>
+    <string name="sunrise_minutes">%1$d min before</string>
+    <string name="sunrise_starts">Starts %1$s</string>
+    <string name="sunrise_no_alarm">Waiting for the next Samsung Clock alarm</string>
+    <string name="sunrise_needs_access">Needs alarm permission</string>
     <string name="access_warning">Alarm detection not allowed</string>
     <string name="access_allow">Allow</string>
     <string name="lights">Lights</string>
@@ -41,28 +47,35 @@
 
     <!-- Light editor sheet -->
     <string name="connection_checking">Checking…</string>
-    <string name="connection_online">Online</string>
+    <string name="connection_online">Last seen online</string>
     <string name="connection_offline">Offline</string>
     <string name="retry">Retry</string>
-    <string name="effect">Effect</string>
-    <string name="keep_current_preset">Current look</string>
+    <string name="preset">Preset</string>
+    <string name="keep_current_preset">Keep current look</string>
+    <string name="light_summary">%1$s · %2$s</string>
     <string name="preset_number">Preset %1$d</string>
     <string name="loading_presets">Loading…</string>
     <string name="presets_failed">Couldn\'t load presets</string>
     <string name="no_presets">No presets on this light</string>
     <string name="brightness">Brightness</string>
     <string name="brightness_value">%1$d%%</string>
-    <string name="test_light">Test</string>
-    <string name="test_light_running">Sending…</string>
-    <string name="test_light_success">Sent</string>
-    <string name="test_light_failed">Failed: %1$s</string>
+    <string name="test_light">Preview on light</string>
+    <string name="test_light_running">Sending preview…</string>
+    <string name="test_light_success">Preview sent</string>
+    <string name="test_light_failed">Preview failed: %1$s</string>
     <string name="remove">Remove</string>
     <string name="remove_light_title">Remove %1$s?</string>
-    <string name="done">Done</string>
+    <string name="save">Save</string>
+    <string name="light_options">Light options</string>
+    <string name="light_connection">Connection</string>
+    <string name="light_connection_address">Address: %1$s</string>
+    <string name="check_connection">Check connection</string>
+    <string name="remove_light">Remove light</string>
 
     <!-- Diagnostics -->
     <string name="last_event">Last Samsung Clock notification</string>
     <string name="last_result">Last alarm result</string>
+    <string name="last_sunrise">Last sunrise</string>
     <string name="none_yet">None yet</string>
     <string name="manage_access">Notification access</string>
     <string name="open_app_settings">App settings</string>

@@ -18,8 +18,10 @@ Build with `./gradlew assembleDebug` and install `app/build/outputs/apk/debug/ap
 
 1. If the red **Alarm detection not allowed** banner shows, tap **Allow** and enable WLED Alarm Sync (listed as **Samsung alarm detection**) in Android settings.
 2. Tap **Add light**. The app searches the Wi-Fi for WLED lights; tap one to add it, or type its address. Lights are listed by the name configured in WLED, with the address below. Up to four lights are supported.
-3. In the light's sheet, pick an **Effect** (a saved preset, or **Current look** to keep its colors) and a **Brightness**. **Test** sends exactly what an alarm would. The sheet shows whether the light is online. If you choose a saved preset, the app applies your brightness after WLED confirms the preset is active.
+3. In the light’s sheet, choose a **Preset** and set **Brightness**. **Keep current look** leaves the light’s colors and effects in place. **Preview on light** applies the displayed settings immediately. Tap **Save** to use them at the next alarm.
 4. Switch on **Alarm lights**. Below it, the app shows the next Samsung Clock alarm when Android reports one. It can be switched on once detection is allowed and a light is added.
+
+**Sunrise** (in the same card) starts WLED's built-in sunrise effect 10 to 60 minutes before the next Samsung Clock alarm. The light fades from dark red to your brightness, and your chosen effect is applied when the alarm rings. It needs Android's **Alarms & reminders** permission; picking a length opens that screen. The card shows when the next sunrise starts, so you can see whether one is scheduled.
 
 Under **Setup**, tap **Battery** and set the app to Unrestricted so Samsung does not put it to sleep. Close the app and test with Samsung Clock, first with the screen on and then with the phone locked and the screen off. The ⋮ menu has **Diagnostics**, with each light's last alarm result, and **Appearance**. The app sends commands in parallel, so an unreachable light does not hold up the others.
 

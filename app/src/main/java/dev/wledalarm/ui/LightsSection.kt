@@ -71,16 +71,9 @@ private fun EmptyLights(onAdd: () -> Unit) {
 private fun LightRow(light: DeviceSettings, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(light.displayName()) },
-        supportingContent = if (light.name.isNotBlank()) {
-            { Text(light.address, style = MaterialTheme.typography.bodySmall) }
-        } else {
-            null
-        },
-        trailingContent = {
-            Text(
-                text = stringResource(R.string.brightness_value, brightnessPercent(light.brightness)),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        supportingContent = {
+            val brightness = stringResource(R.string.brightness_value, brightnessPercent(light.brightness))
+            Text(stringResource(R.string.light_summary, presetLabel(light), brightness))
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)

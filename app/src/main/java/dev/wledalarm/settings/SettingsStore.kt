@@ -14,7 +14,9 @@ class SettingsStore(context: Context) {
 
     fun read(): AppSettings = AppSettings(
         devices = readDevices(),
-        isEnabled = preferences.getBoolean("enabled", false)
+        isEnabled = preferences.getBoolean("enabled", false),
+        sunriseMinutes = preferences.getInt("sunrise_minutes", 0)
+            .takeIf { it in AppSettings.SUNRISE_MINUTE_OPTIONS } ?: 0
     )
 
     private fun readDevices(): List<DeviceSettings> {
@@ -34,12 +36,15 @@ class SettingsStore(context: Context) {
             .remove("brightness")
             .remove("preset_id")
             .putBoolean("enabled", settings.isEnabled)
+            .putInt("sunrise_minutes", settings.sunriseMinutes)
             .apply()
     }
 
-    fun lastEvent(): String = preferences.getString("last_event", "").orEmpty()
-
-    fun lastResult(): String = preferences.getString("last_result", "").orEmpty()
+    fun diagnostics(): DiagnosticLog = DiagnosticLog(
+        lastEvent = preferences.getString("last_event", "").orEmpty(),
+        lastResult = preferences.getString("last_result", "").orEmpty(),
+        lastSunrise = preferences.getString("last_sunrise", "").orEmpty()
+    )
 
     fun observe(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
         preferences.registerOnSharedPreferenceChangeListener(listener)
@@ -51,6 +56,10 @@ class SettingsStore(context: Context) {
 
     fun recordEvent(value: String) {
         preferences.edit().putString("last_event", value).apply()
+    }
+
+    fun recordSunrise(value: String) {
+        preferences.edit().putString("last_sunrise", value).apply()
     }
 
     fun recordResult(value: String) {

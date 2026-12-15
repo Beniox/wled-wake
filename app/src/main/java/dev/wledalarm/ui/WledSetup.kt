@@ -100,8 +100,7 @@ internal class WledSetup(
         }
     }
 
-    fun preview() {
-        val device = currentDevice()
+    fun preview(device: DeviceSettings) {
         val address = DeviceAddress.parse(device.address) ?: return
         previewJob?.cancel()
         state = state.copy(preview = RequestStatus.Running)
