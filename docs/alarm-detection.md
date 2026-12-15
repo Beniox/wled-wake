@@ -1,0 +1,38 @@
+# Alarm detection decision
+
+This is an experimental Samsung Clock integration. Its notification shape has **not** been measured on a physical Samsung phone. The classifier is intentionally narrow and may miss ringing alarms. A matching notification is a ringing *candidate*, not proof that audio is playing.
+
+## Available signals
+
+- [`AlarmManager.getNextAlarmClock()`](https://developer.android.com/reference/android/app/AlarmManager#getNextAlarmClock()) returns the next alarm scheduled through `setAlarmClock`. [`ACTION_NEXT_ALARM_CLOCK_CHANGED`](https://developer.android.com/reference/android/app/AlarmManager#ACTION_NEXT_ALARM_CLOCK_CHANGED) reports changes to that value. Neither says an alarm is ringing. Samsung Clock may use additional mechanisms, so a missing value cannot disprove an alarm.
+- [`NotificationListenerService`](https://developer.android.com/reference/android/service/notification/NotificationListenerService) receives posted notifications when the user grants notification access. Android documents [full-screen intents](https://developer.android.com/reference/android/app/Notification.Builder#setFullScreenIntent(android.app.PendingIntent,%20boolean)) as a mechanism for urgent alarms and calls. The listener can inspect package, category and whether that intent exists. The platform does not promise that Samsung Clock supplies those fields consistently.
+- Samsung [Modes and Routines](https://www.samsung.com/uk/support/mobile-devices/how-to-use-routines-on-your-samsung-galaxy-device/) is a user-facing automation tool. We found no documented public API that lets this app register a Samsung Clock ringing callback through it. It may become a manual fallback if a reliable explicit trigger can be configured, but it is not part of this proof of concept.
+- An exported explicit intent or shortcut could be a future user-configured fallback. It would need a protected contract and an actual Samsung Routine action that invokes it. No such integration is assumed here.
+
+We looked for existing open-source implementations documenting a stable Samsung Clock notification contract and found no dependable, versioned contract to reuse. The package name `com.sec.android.app.clockpackage` appears in [Samsung's published app lists](https://docs.samsungknox.com/CCMode/T870_Q.pdf), but that alone does not establish notification behavior.
+
+## Selected probe
+
+The listener only considers notifications from `com.sec.android.app.clockpackage`. It classifies a post as a candidate when `Notification.category == "alarm"` and `fullScreenIntent != null`. It does not read title, body, actions or pending-intent contents. A scheduled or modified alarm should not satisfy this rule unless Samsung publishes such an urgent notification; that distinction must be verified. Timers may also use alarm category and a full-screen intent, so false positives remain possible until hardware evidence identifies a stronger signal.
+
+For a candidate, the automation checks the persisted enabled flag and address, claims the notification key for two minutes, then sends one bounded HTTP request. Reposts of the same key during that window are suppressed, including a quick snooze. A later snooze or next day's recurrence can trigger again. The key and claim time survive process recreation. A failed request is still claimed; there is no delayed retry that might turn the lights on after the alarm. This limits duplicate actions but cannot establish a unique alarm identity across notification keys.
+
+The listener is system-bound and works without the UI open when Android delivers events. It uses no polling, exact alarm, wake lock or permanent foreground service. Android may disconnect a listener or delay a process under power restrictions. Samsung says [deep sleeping apps do not run in the background](https://www.samsung.com/uk/support/galaxy-battery/optimisation/). Force-stopping the app can prevent delivery until it is opened again. The app does not request a battery exemption automatically. Screen lock, Do Not Disturb, battery saver, reboot and recent-app removal are unverified.
+
+## Privacy and permissions
+
+Notification access is a broad Android permission. The service filters the package before processing and retains only category, the presence of a full-screen intent, a timestamp and the last result. It never stores notification text. `INTERNET` is required for direct WLED HTTP. WLED uses plain HTTP on the LAN, so Android cleartext traffic is enabled. The address parser accepts only private IPv4 addresses or `.local` names, but DNS and network routing still require trust in the local network.
+
+## What physical testing must establish
+
+Record device model, Android and One UI versions, Samsung Clock version, WLED firmware, notification access and battery settings. For each case, record the diagnostic category/full-screen fields, whether WLED changed state, and elapsed time:
+
+1. Create, edit, disable and delete an alarm; confirm no light activation.
+2. Ring an alarm with the screen unlocked, then locked and off.
+3. Dismiss, snooze, ring again, and test a recurring alarm the next day.
+4. Ring a timer; confirm it does not activate the light.
+5. Repeat with the app backgrounded, removed from recents, after process recreation and after reboot.
+6. Repeat with battery saver, Samsung sleeping/deep sleeping settings and Do Not Disturb.
+7. Change an alarm shortly before it rings and cross a timezone or daylight-saving change if available.
+
+If the ringing notification lacks the selected fields, do not broaden the classifier from guesswork. Capture only non-sensitive metadata and refine the rule against actual ringing and non-ringing samples.

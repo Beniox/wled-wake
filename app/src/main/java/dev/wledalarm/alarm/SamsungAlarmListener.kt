@@ -1,0 +1,73 @@
+package dev.wledalarm.alarm
+
+import android.app.Notification
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import dev.wledalarm.automation.Automation
+import dev.wledalarm.automation.AutomationOutcome
+import dev.wledalarm.automation.AutomationPort
+import dev.wledalarm.settings.AppSettings
+import dev.wledalarm.settings.SettingsStore
+import dev.wledalarm.wled.DeviceAddress
+import dev.wledalarm.wled.WledClient
+import dev.wledalarm.wled.WledResult
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+class SamsungAlarmListener : NotificationListenerService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val eventMutex = Mutex()
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (sbn.packageName != SamsungAlarmClassifier.SAMSUNG_CLOCK) return
+        val notification = sbn.notification
+        val signal = AlarmSignal(
+            packageName = sbn.packageName,
+            notificationKey = sbn.key,
+            category = notification.category,
+            hasFullScreenIntent = notification.fullScreenIntent != null,
+            isOngoing = notification.flags and Notification.FLAG_ONGOING_EVENT != 0,
+            postedAtMillis = sbn.postTime
+        )
+        scope.launch { eventMutex.withLock { process(signal) } }
+    }
+
+    private fun process(signal: AlarmSignal) {
+        val store = SettingsStore(applicationContext)
+        val stamp = DateFormat.getDateTimeInstance().format(Date(signal.postedAtMillis))
+        val category = signal.category ?: "none"
+        store.recordEvent("$stamp category=$category fullScreen=${signal.hasFullScreenIntent}")
+        val client = WledClient()
+        val port = object : AutomationPort {
+            override fun settings(): AppSettings = store.read()
+            override fun claim(key: String, nowMillis: Long): Boolean = store.claimEvent(key, nowMillis)
+            override fun activate(address: DeviceAddress, brightness: Int): WledResult =
+                client.turnOn(address, brightness)
+        }
+        val outcome = Automation(port).handle(signal, System.currentTimeMillis())
+        store.recordResult("$stamp ${outcome.description()}")
+    }
+
+    private fun AutomationOutcome.description(): String = when (this) {
+        AutomationOutcome.Ignored -> "Ignored notification"
+        AutomationOutcome.Disabled -> "Sync disabled"
+        AutomationOutcome.Duplicate -> "Duplicate event"
+        AutomationOutcome.InvalidAddress -> "Invalid device address"
+        is AutomationOutcome.Executed -> when (val execution = result) {
+            WledResult.Success -> "WLED activated"
+            is WledResult.Failure -> "WLED failed: ${execution.reason}"
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+}
