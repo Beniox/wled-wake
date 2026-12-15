@@ -9,6 +9,7 @@ import dev.wledalarm.automation.Automation
 import dev.wledalarm.automation.AutomationOutcome
 import dev.wledalarm.automation.AutomationPort
 import dev.wledalarm.automation.DeviceActivation
+import dev.wledalarm.automation.activateAlarmLight
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.SettingsStore
 import dev.wledalarm.wled.WledClient
@@ -82,16 +83,8 @@ class SamsungAlarmListener : NotificationListenerService() {
         }
     }
 
-    private suspend fun sendCommand(target: ActivationTarget): DeviceActivation {
-        val client = WledClient()
-        val presetId = target.settings.presetId
-        val result = if (presetId == null) {
-            client.turnOn(target.address, target.settings.brightness)
-        } else {
-            client.applyPreset(target.address, presetId, target.settings.brightness)
-        }
-        return DeviceActivation(target.number, result)
-    }
+    private suspend fun sendCommand(target: ActivationTarget): DeviceActivation =
+        DeviceActivation(target.number, activateAlarmLight(WledClient(), target.address, target.settings))
 
     private fun AutomationOutcome.description(): String = when (this) {
         AutomationOutcome.Ignored -> "Ignored notification"

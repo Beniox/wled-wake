@@ -5,7 +5,8 @@ import org.junit.Test
 
 class DeviceSettingsJsonTest {
     @Test fun preservesDeviceOrderAndSeparateActions() {
-        val devices = listOf(DeviceSettings("lamp.local", 64), DeviceSettings("192.168.1.30", presetId = 12))
+        val devices =
+            listOf(DeviceSettings("lamp.local", 64), DeviceSettings("192.168.1.30", presetId = 12, name = "wled-desk"))
 
         assertEquals(devices, DeviceSettingsJson.read(DeviceSettingsJson.write(devices)))
     }

@@ -15,7 +15,8 @@ internal object DeviceSettingsJson {
                         "brightness",
                         DEFAULT_BRIGHTNESS
                     ).coerceIn(MIN_BRIGHTNESS, MAX_BRIGHTNESS),
-                    presetId = entry.optInt("preset_id").takeIf { it in WledPreset.ID_RANGE }
+                    presetId = entry.optInt("preset_id").takeIf { it in WledPreset.ID_RANGE },
+                    name = entry.optString("name").trim()
                 )
             }
         }
@@ -28,6 +29,7 @@ internal object DeviceSettingsJson {
                     put("address", device.address)
                     put("brightness", device.brightness)
                     put("preset_id", device.presetId ?: 0)
+                    put("name", device.name)
                 }
             )
         }

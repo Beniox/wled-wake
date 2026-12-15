@@ -2,47 +2,68 @@
 <resources>
     <string name="app_name">WLED Alarm Sync</string>
     <string name="listener_name">Samsung alarm detection</string>
-    <string name="device_address">WLED address</string>
-    <string name="address_hint">Private IPv4 address or .local hostname, for example 192.168.1.50</string>
-    <string name="duplicate_address">This address is already in your device list.</string>
-    <string name="device_number">Device %1$d</string>
-    <string name="edit_device">Edit %1$s</string>
-    <string name="device_picker_entry">%1$s (%2$s)</string>
-    <string name="unconfigured_device">No address</string>
-    <string name="add_device">Add device</string>
-    <string name="remove_device">Remove device</string>
-    <string name="brightness">Brightness: %1$d / 255</string>
-    <string name="test_connection">Test connection</string>
-    <string name="testing_connection">Testing connection…</string>
-    <string name="find_devices">Find WLED devices</string>
-    <string name="scanning">Looking for WLED devices…</string>
-    <string name="discovered_device">%1$s (%2$s)</string>
-    <string name="discovery_failed">Discovery failed (%1$s). You can enter the address manually.</string>
-    <string name="no_devices">No WLED devices found. Check Wi-Fi or enter the address manually.</string>
-    <string name="loading_presets">Loading presets…</string>
-    <string name="presets_failed">Could not load presets (%1$s).</string>
-    <string name="no_presets">This WLED device has no saved presets.</string>
-    <string name="preset_number">Preset %1$d</string>
-    <string name="keep_current_preset">Keep current preset</string>
-    <string name="alarm_action">Alarm action: %1$s</string>
-    <string name="appearance">Appearance: %1$s</string>
-    <string name="appearance_system">System</string>
+
+    <!-- Top bar and dialogs -->
+    <string name="more_options">More options</string>
+    <string name="appearance">Appearance</string>
+    <string name="appearance_system">Follow system</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>
-    <string name="notification_access_status">Notification access: %1$s</string>
-    <string name="access_granted">Granted</string>
-    <string name="access_missing">Not granted</string>
-    <string name="access_explanation">Allow notification access to detect Samsung Clock alarms. The app reads only Samsung Clock metadata.</string>
-    <string name="open_access_settings">Grant notification access</string>
-    <string name="manage_access">Manage notification access</string>
-    <string name="alarm_activation">Turn on WLED when an alarm rings</string>
     <string name="diagnostics">Diagnostics</string>
     <string name="close">Close</string>
-    <string name="last_event">Last Samsung Clock notification: %1$s</string>
-    <string name="last_result">Last alarm result: %1$s</string>
-    <string name="battery_guidance">Missing alarms with the app closed? Check that Samsung has not put this app in Deep sleeping apps.</string>
-    <string name="open_app_settings">Open app settings</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Main screen -->
+    <string name="sync_switch">Alarm lights</string>
+    <string name="next_alarm">Next alarm %1$s</string>
+    <string name="access_warning">Alarm detection not allowed</string>
+    <string name="access_allow">Allow</string>
+    <string name="lights">Lights</string>
+    <string name="add_light">Add light</string>
+    <string name="no_lights">No lights yet</string>
+    <string name="status_section">Setup</string>
+    <string name="access_row">Alarm detection</string>
+    <string name="access_granted">✓ Allowed</string>
+    <string name="access_missing">Not allowed</string>
+    <string name="battery_row">Battery</string>
+    <string name="battery_hint">Set to Unrestricted so alarms aren\'t missed</string>
+
+    <!-- Add light sheet -->
+    <string name="searching">Searching…</string>
+    <string name="search_again">Search again</string>
+    <string name="no_devices">No lights found on this Wi-Fi</string>
+    <string name="discovery_failed">Search failed: %1$s</string>
+    <string name="already_added">Added</string>
+    <string name="manual_address">Or enter address</string>
+    <string name="address_placeholder">192.168.1.50</string>
+    <string name="address_invalid">Example: 192.168.1.50 or wled.local</string>
+    <string name="add">Add</string>
+
+    <!-- Light editor sheet -->
+    <string name="connection_checking">Checking…</string>
+    <string name="connection_online">Online</string>
+    <string name="connection_offline">Offline</string>
+    <string name="retry">Retry</string>
+    <string name="effect">Effect</string>
+    <string name="keep_current_preset">Current look</string>
+    <string name="preset_number">Preset %1$d</string>
+    <string name="loading_presets">Loading…</string>
+    <string name="presets_failed">Couldn\'t load presets</string>
+    <string name="no_presets">No presets on this light</string>
+    <string name="brightness">Brightness</string>
+    <string name="brightness_value">%1$d%%</string>
+    <string name="test_light">Test</string>
+    <string name="test_light_running">Sending…</string>
+    <string name="test_light_success">Sent</string>
+    <string name="test_light_failed">Failed: %1$s</string>
+    <string name="remove">Remove</string>
+    <string name="remove_light_title">Remove %1$s?</string>
+    <string name="done">Done</string>
+
+    <!-- Diagnostics -->
+    <string name="last_event">Last Samsung Clock notification</string>
+    <string name="last_result">Last alarm result</string>
     <string name="none_yet">None yet</string>
-    <string name="connection_success">WLED connection succeeded</string>
-    <string name="connection_failed">WLED connection failed: %1$s</string>
+    <string name="manage_access">Notification access</string>
+    <string name="open_app_settings">App settings</string>
 </resources>

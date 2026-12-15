@@ -8,7 +8,9 @@ const val MAX_WLED_DEVICES = 4
 data class DeviceSettings(
     val address: String = "",
     val brightness: Int = DEFAULT_BRIGHTNESS,
-    val presetId: Int? = null
+    val presetId: Int? = null,
+    /** Name advertised by the light during discovery; blank for manually entered addresses. */
+    val name: String = ""
 )
 
 data class AppSettings(

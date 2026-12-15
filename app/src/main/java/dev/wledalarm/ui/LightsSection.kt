@@ -1,0 +1,119 @@
+package dev.wledalarm.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.wledalarm.R
+import dev.wledalarm.settings.DeviceSettings
+import dev.wledalarm.settings.MAX_WLED_DEVICES
+
+/** The friendliest label for a light: its advertised name, or its address when entered manually. */
+internal fun DeviceSettings.displayName(): String = name.ifBlank { address }
+
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Composable
+internal fun LightsSection(state: ScreenState, onEdit: (Int) -> Unit, onAdd: () -> Unit) {
+    val lights = state.settings.devices.withIndex().filter { it.value.address.isNotBlank() }
+    SectionTitle(stringResource(R.string.lights))
+    if (lights.isEmpty()) {
+        EmptyLights(onAdd)
+        return
+    }
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        lights.forEachIndexed { position, light ->
+            if (position > 0) HorizontalDivider()
+            LightRow(light.value) { onEdit(light.index) }
+        }
+    }
+    val canAdd = state.settings.devices.any { it.address.isBlank() } || state.settings.devices.size < MAX_WLED_DEVICES
+    if (canAdd) {
+        OutlinedButton(onClick = onAdd) { Text(stringResource(R.string.add_light)) }
+    }
+}
+
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Composable
+private fun EmptyLights(onAdd: () -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.no_lights),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(onClick = onAdd) { Text(stringResource(R.string.add_light)) }
+        }
+    }
+}
+
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Composable
+private fun LightRow(light: DeviceSettings, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(light.displayName()) },
+        supportingContent = if (light.name.isNotBlank()) {
+            { Text(light.address, style = MaterialTheme.typography.bodySmall) }
+        } else {
+            null
+        },
+        trailingContent = {
+            Text(
+                text = stringResource(R.string.brightness_value, brightnessPercent(light.brightness)),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+    )
+}
+
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Composable
+internal fun SetupSection(isAccessGranted: Boolean, actions: ScreenActions) {
+    SectionTitle(stringResource(R.string.status_section))
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.access_row)) },
+            trailingContent = { AccessState(isAccessGranted) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = actions.onPermissionClick)
+        )
+        HorizontalDivider()
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.battery_row)) },
+            supportingContent = { Text(stringResource(R.string.battery_hint)) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = actions.onAppSettings)
+        )
+    }
+}
+
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Composable
+private fun AccessState(isGranted: Boolean) {
+    Text(
+        text = stringResource(if (isGranted) R.string.access_granted else R.string.access_missing),
+        color = if (isGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.labelLarge
+    )
+}

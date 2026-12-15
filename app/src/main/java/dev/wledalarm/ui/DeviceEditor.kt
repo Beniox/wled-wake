@@ -10,6 +10,10 @@ import dev.wledalarm.settings.MAX_WLED_DEVICES
 import dev.wledalarm.settings.SettingsStore
 import dev.wledalarm.wled.DeviceAddress
 
+/**
+ * Edits the stored light list. Storage keeps at least one entry, possibly blank; the UI only shows
+ * entries with an address, so a blank entry is reused by the next added light.
+ */
 internal class DeviceEditor(private val store: SettingsStore, private val clearDeviceResults: () -> Unit) {
     var settings by mutableStateOf(store.read())
         private set
@@ -24,10 +28,25 @@ internal class DeviceEditor(private val store: SettingsStore, private val clearD
         selected = index
     }
 
-    fun add() {
-        if (settings.devices.size >= MAX_WLED_DEVICES) return
-        save(settings.copy(devices = settings.devices + DeviceSettings()))
-        select(settings.devices.lastIndex)
+    /** Adds a light, or selects it if it is already in the list. Returns false when the list is full. */
+    fun add(address: DeviceAddress, name: String): Boolean {
+        val existing = settings.devices.indexOfFirst { DeviceAddress.parse(it.address) == address }
+        val index = existing.takeIf { it >= 0 } ?: insert(DeviceSettings(address = address.host, name = name))
+        index?.let(::select)
+        return index != null
+    }
+
+    /** Reuses a blank stored entry before appending, so the list never exceeds [MAX_WLED_DEVICES]. */
+    private fun insert(light: DeviceSettings): Int? {
+        val devices = settings.devices.toMutableList()
+        val blank = devices.indexOfFirst { it.address.isBlank() }
+        val index = when {
+            blank >= 0 -> blank.also { devices[it] = light }
+            devices.size < MAX_WLED_DEVICES -> devices.size.also { devices.add(light) }
+            else -> null
+        }
+        if (index != null) save(settings.copy(devices = devices))
+        return index
     }
 
     fun remove() {
@@ -38,16 +57,17 @@ internal class DeviceEditor(private val store: SettingsStore, private val clearD
     }
 
     fun update(replacement: DeviceSettings) {
-        val changedAddress = replacement.address != device.address
-        if (changedAddress) clearDeviceResults()
-        val updated = if (changedAddress) replacement.copy(presetId = null) else replacement
-        val devices = settings.devices.toMutableList().apply { set(selected, updated) }
+        val devices = settings.devices.toMutableList().apply { set(selected, replacement) }
         save(settings.copy(devices = devices))
     }
 
-    fun chooseDiscovered(address: DeviceAddress) {
-        val existing = settings.devices.indexOfFirst { DeviceAddress.parse(it.address) == address }
-        if (existing >= 0) select(existing) else update(device.copy(address = address.host))
+    /** Names an unnamed light; a name the user already sees is never replaced. */
+    fun nameLight(address: DeviceAddress, name: String) {
+        val index = settings.devices.indexOfFirst { DeviceAddress.parse(it.address) == address }
+        val device = settings.devices.getOrNull(index) ?: return
+        if (device.name.isNotBlank()) return
+        val devices = settings.devices.toMutableList().apply { set(index, device.copy(name = name)) }
+        save(settings.copy(devices = devices))
     }
 
     fun setAlarmEnabled(enabled: Boolean) {

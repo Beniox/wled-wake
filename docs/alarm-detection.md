@@ -36,3 +36,7 @@ Record device model, Android and One UI versions, Samsung Clock version, WLED fi
 7. Change an alarm shortly before it rings and cross a timezone or daylight-saving change if available.
 
 If the ringing notification lacks the selected fields, do not broaden the classifier from guesswork. Capture only non-sensitive metadata and refine the rule against actual ringing and non-ringing samples.
+
+## Next alarm display
+
+The main screen shows the next alarm from [`AlarmManager.getNextAlarmClock()`](https://developer.android.com/reference/android/app/AlarmManager#getNextAlarmClock()). Android reports only the single next alarm clock across all apps. The app shows it only when the alarm's show intent was created by Samsung Clock (`PendingIntent.getCreatorPackage()`), so an earlier alarm from another app hides Samsung's next alarm. The time is a schedule for display only. Detection still relies on the ringing notification and does not use this value. Whether Samsung Clock always supplies a show intent is unverified.

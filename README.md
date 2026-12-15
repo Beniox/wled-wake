@@ -16,13 +16,12 @@ The detector listens for a Samsung Clock notification marked as an alarm. It loo
 
 Build with `./gradlew assembleDebug` and install `app/build/outputs/apk/debug/app-debug.apk` using Android Studio or `adb install -r app/build/outputs/apk/debug/app-debug.apk`. There is no release package yet.
 
-The main screen walks through setup as numbered steps. The card at the top says what is still missing and holds the **Alarm lights** switch, which can be turned on once setup is complete.
+1. If the red **Alarm detection not allowed** banner shows, tap **Allow** and enable WLED Alarm Sync (listed as **Samsung alarm detection**) in Android settings.
+2. Tap **Add light**. The app searches the Wi-Fi for WLED lights; tap one to add it, or type its address. Lights are listed by the name configured in WLED, with the address below. Up to four lights are supported.
+3. In the light's sheet, pick an **Effect** (a saved preset, or **Current look** to keep its colors) and a **Brightness**. **Test** sends exactly what an alarm would. The sheet shows whether the light is online. If you choose a saved preset, the app applies your brightness after WLED confirms the preset is active.
+4. Switch on **Alarm lights**. Below it, the app shows the next Samsung Clock alarm when Android reports one. It can be switched on once detection is allowed and a light is added.
 
-1. **Allow alarm detection:** tap **Open notification access** and enable WLED Alarm Sync (listed as **Samsung alarm detection**) in Android settings, then return to the app.
-2. **Choose your lights:** type the light's address, or tap **Search for lights** and pick a result. The app checks the connection automatically and shows whether the light is reachable. Under **When an alarm rings**, choose what the light shows: a saved preset, or **Last used colors and effect** to keep its current look, and set the brightness. **Try it now** sends exactly the command an alarm would. Tap **Add another light** for up to four lights; tap a collapsed light to edit it. If you choose a saved preset, the app applies your brightness after WLED confirms the preset is active.
-3. **Keep alarms reliable (recommended):** check in the phone's battery settings that the app is not listed under Sleeping apps or Deep sleeping apps.
-
-Then switch on **Alarm lights**. Close the app and test with Samsung Clock, first with the screen on and then with the phone locked and the screen off. The ⋮ menu has **Diagnostics**, with each light's last alarm result and the permission status, and **Appearance** to follow the phone's theme or set Light or Dark. The app sends commands in parallel, so an unreachable light does not hold up the others.
+Under **Setup**, tap **Battery** and set the app to Unrestricted so Samsung does not put it to sleep. Close the app and test with Samsung Clock, first with the screen on and then with the phone locked and the screen off. The ⋮ menu has **Diagnostics**, with each light's last alarm result, and **Appearance**. The app sends commands in parallel, so an unreachable light does not hold up the others.
 
 ## Permissions and privacy
 

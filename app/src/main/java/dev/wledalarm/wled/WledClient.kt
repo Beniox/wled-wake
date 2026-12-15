@@ -19,8 +19,14 @@ class WledClient(
         it.openConnection(Proxy.NO_PROXY) as HttpURLConnection
     }
 ) {
-    fun test(address: DeviceAddress): WledResult = request(address.infoUri().toURL(), null) { response ->
-        response.optString("ver").isNotBlank()
+    /** Checks that the light answers like WLED and returns the name configured on it, which may be blank. */
+    fun readName(address: DeviceAddress): Pair<WledResult, String> {
+        var name = ""
+        val result = request(address.infoUri().toURL(), null) { response ->
+            name = response.optString("name").trim()
+            response.optString("ver").isNotBlank()
+        }
+        return result to name
     }
 
     fun isWledDevice(address: DeviceAddress): Boolean = request(address.infoUri().toURL(), null) { response ->

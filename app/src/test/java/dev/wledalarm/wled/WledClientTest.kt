@@ -50,8 +50,14 @@ class WledClientTest {
 
     @Test fun verifiesDeviceInfoWithoutChangingLight() {
         val connection = FakeConnection(response = "{\"ver\":\"0.15.0\"}")
-        assertEquals(WledResult.Success, WledClient { connection }.test(address))
+        assertEquals(WledResult.Success, WledClient { connection }.readName(address).first)
         assertEquals("GET", connection.requestMethod)
+    }
+
+    @Test fun readsConfiguredNameFromDeviceInfo() {
+        val client = WledClient { FakeConnection(response = """{"ver":"0.15.0","name":" Bedroom "}""") }
+
+        assertEquals(WledResult.Success to "Bedroom", client.readName(address))
     }
 
     @Test fun loadsOnlyValidPresetSlotsInNumericOrder() {

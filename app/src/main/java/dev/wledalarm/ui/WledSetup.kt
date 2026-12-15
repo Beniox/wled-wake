@@ -4,7 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import dev.wledalarm.R
+import dev.wledalarm.automation.activateAlarmLight
+import dev.wledalarm.settings.DeviceSettings
 import dev.wledalarm.wled.DeviceAddress
 import dev.wledalarm.wled.DiscoveredWled
 import dev.wledalarm.wled.WledClient
@@ -18,9 +19,21 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal sealed interface RequestStatus {
+    data object Idle : RequestStatus
+    data object Running : RequestStatus
+    data object Succeeded : RequestStatus
+    data class Failed(val reason: String) : RequestStatus
+}
+
+private fun WledResult.toStatus(): RequestStatus = when (this) {
+    WledResult.Success -> RequestStatus.Succeeded
+    is WledResult.Failure -> RequestStatus.Failed(reason)
+}
+
 internal data class WledSetupState(
-    val isTesting: Boolean = false,
-    val connection: String? = null,
+    val connection: RequestStatus = RequestStatus.Idle,
+    val preview: RequestStatus = RequestStatus.Idle,
     val isDiscovering: Boolean = false,
     val devices: List<DiscoveredWled>? = null,
     val discoveryError: String? = null,
@@ -29,22 +42,30 @@ internal data class WledSetupState(
     val presetError: String? = null
 )
 
+/** Holds the transient, non-persisted results of talking to the light that is currently being edited. */
 internal class WledSetup(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val currentAddress: () -> String
+    private val currentDevice: () -> DeviceSettings,
+    private val onNameFound: (DeviceAddress, String) -> Unit
 ) {
     var state by mutableStateOf(WledSetupState())
         private set
     private var discoveryJob: Job? = null
     private var presetJob: Job? = null
     private var connectionJob: Job? = null
+    private var previewJob: Job? = null
 
     fun clearDeviceResults() {
         presetJob?.cancel()
         connectionJob?.cancel()
+        previewJob?.cancel()
         state = state.copy(
-            isLoadingPresets = false, presets = null, presetError = null, isTesting = false, connection = null
+            isLoadingPresets = false,
+            presets = null,
+            presetError = null,
+            connection = RequestStatus.Idle,
+            preview = RequestStatus.Idle
         )
     }
 
@@ -52,22 +73,47 @@ internal class WledSetup(
         discoveryJob?.cancel()
     }
 
+    /** Checks reachability and loads presets, so the user sees the light's state without pressing anything. */
+    fun checkDevice() {
+        testConnection()
+        loadPresets()
+    }
+
     fun testConnection() {
-        val address = DeviceAddress.parse(currentAddress()) ?: return
-        state = state.copy(isTesting = true)
+        val address = currentAddress() ?: return
+        connectionJob?.cancel()
+        state = state.copy(connection = RequestStatus.Running)
         connectionJob = scope.launch {
-            val result = withContext(Dispatchers.IO) { WledClient().test(address) }
-            val message = when (result) {
-                WledResult.Success -> context.getString(R.string.connection_success)
-                is WledResult.Failure -> context.getString(R.string.connection_failed, result.reason)
+            val (result, name) = withContext(Dispatchers.IO) { WledClient().readName(address) }
+            if (name.isNotBlank()) onNameFound(address, name)
+            state = state.copy(connection = if (isCurrent(address)) result.toStatus() else RequestStatus.Idle)
+        }
+    }
+
+    /** Fetches names for lights added by address, so the list can show a name instead of only an IP. */
+    fun resolveNames(addresses: List<DeviceAddress>) {
+        addresses.forEach { address ->
+            scope.launch {
+                val (_, name) = withContext(Dispatchers.IO) { WledClient().readName(address) }
+                if (name.isNotBlank()) onNameFound(address, name)
             }
-            state = state.copy(isTesting = false, connection = message.takeIf { isCurrent(address) })
+        }
+    }
+
+    fun preview() {
+        val device = currentDevice()
+        val address = DeviceAddress.parse(device.address) ?: return
+        previewJob?.cancel()
+        state = state.copy(preview = RequestStatus.Running)
+        previewJob = scope.launch {
+            val result = withContext(Dispatchers.IO) { activateAlarmLight(WledClient(), address, device) }
+            state = state.copy(preview = if (isCurrent(address)) result.toStatus() else RequestStatus.Idle)
         }
     }
 
     fun loadPresets() {
         if (state.isLoadingPresets) return
-        val address = DeviceAddress.parse(currentAddress()) ?: return
+        val address = currentAddress() ?: return
         state = state.copy(isLoadingPresets = true, presetError = null)
         presetJob = scope.launch {
             val (result, presets) = withContext(Dispatchers.IO) { WledClient().readPresets(address) }
@@ -80,9 +126,8 @@ internal class WledSetup(
         }
     }
 
-    private fun isCurrent(address: DeviceAddress): Boolean = DeviceAddress.parse(currentAddress()) == address
-
     fun discover() {
+        discoveryJob?.cancel()
         state = state.copy(isDiscovering = true, devices = emptyList(), discoveryError = null)
         discoveryJob = scope.launch {
             try {
@@ -90,10 +135,14 @@ internal class WledSetup(
                     state = state.copy(devices = state.devices.orEmpty() + device)
                 }
             } catch (error: IOException) {
-                state = state.copy(discoveryError = error.message)
+                state = state.copy(discoveryError = error.message ?: error.javaClass.simpleName)
             } finally {
                 state = state.copy(isDiscovering = false)
             }
         }
     }
+
+    private fun currentAddress(): DeviceAddress? = DeviceAddress.parse(currentDevice().address)
+
+    private fun isCurrent(address: DeviceAddress): Boolean = currentAddress() == address
 }
