@@ -30,17 +30,25 @@ class WledClient(
     }
 
     private fun request(url: URL, body: String?, valid: (JSONObject) -> Boolean): WledResult = try {
-        val connection = openConnection(url, body)
-        try {
-            if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            readResponse(connection, valid)
-        } finally {
-            connection.disconnect()
-        }
+        execute(url, body, valid)
     } catch (error: IOException) {
         WledResult.Failure(error.javaClass.simpleName)
     } catch (error: JSONException) {
         WledResult.Failure(error.javaClass.simpleName)
+    }
+
+    private fun execute(url: URL, body: String?, valid: (JSONObject) -> Boolean): WledResult {
+        val connection = openConnection(url, body)
+        return try {
+            writeBody(connection, body)
+            readResponse(connection, valid)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun writeBody(connection: HttpURLConnection, body: String?) {
+        if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
     }
 
     private fun openConnection(url: URL, body: String?): HttpURLConnection = connectionFactory(url).apply {

@@ -34,7 +34,9 @@ class SamsungAlarmListener : NotificationListenerService() {
             category = notification.category,
             hasFullScreenIntent = notification.fullScreenIntent != null,
             isOngoing = notification.flags and Notification.FLAG_ONGOING_EVENT != 0,
-            postedAtMillis = sbn.postTime
+            postedAtMillis = sbn.postTime,
+            channelId = notification.channelId,
+            notificationGroup = notification.group
         )
         scope.launch { eventMutex.withLock { process(signal) } }
     }
@@ -43,7 +45,8 @@ class SamsungAlarmListener : NotificationListenerService() {
         val store = SettingsStore(applicationContext)
         val stamp = DateFormat.getDateTimeInstance().format(Date(signal.postedAtMillis))
         val category = signal.category ?: "none"
-        store.recordEvent("$stamp category=$category fullScreen=${signal.hasFullScreenIntent}")
+        val metadata = "category=$category fullScreen=${signal.hasFullScreenIntent} ongoing=${signal.isOngoing}"
+        store.recordEvent("$stamp $metadata channel=${signal.channelId} group=${signal.notificationGroup}")
         val client = WledClient()
         val port = object : AutomationPort {
             override fun settings(): AppSettings = store.read()

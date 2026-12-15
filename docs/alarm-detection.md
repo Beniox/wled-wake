@@ -1,6 +1,6 @@
 # Alarm detection decision
 
-This is an experimental Samsung Clock integration. Its notification shape has **not** been measured on a physical Samsung phone. The classifier is intentionally narrow and may miss ringing alarms. A matching notification is a ringing *candidate*, not proof that audio is playing.
+This is an experimental Samsung Clock integration. A physical Galaxy S24 (SM-S921B, Android 17, One UI build value 90000, Samsung Clock 12.6.06.2) delivered a ringing notification with category `alarm` and no full-screen intent. The original filter ignored it. The revised filter matches this sample. End-to-end activation still needs a device test.
 
 ## Available signals
 
@@ -13,7 +13,7 @@ We looked for existing open-source implementations documenting a stable Samsung 
 
 ## Selected probe
 
-The listener only considers notifications from `com.sec.android.app.clockpackage`. It classifies a post as a candidate when `Notification.category == "alarm"` and `fullScreenIntent != null`. It does not read title, body, actions or pending-intent contents. A scheduled or modified alarm should not satisfy this rule unless Samsung publishes such an urgent notification; that distinction must be verified. Timers may also use alarm category and a full-screen intent, so false positives remain possible until hardware evidence identifies a stronger signal.
+The listener only considers notifications from `com.sec.android.app.clockpackage`. An alarm-category post matches if it has a full-screen intent or if it is ongoing and carries both the firing channel `notification_channel_firing_alarm_and_timer_in_dex` and the group `ALARM_GROUP_KEY`. The Galaxy S24 ringing sample supplied the latter fields. The channel name mentions timers, so the fallback requires the alarm group as well. These Samsung identifiers are undocumented. Timer and upcoming alarm separation on the phone still needs to be checked. The detector reads metadata without inspecting notification text, actions or pending-intent contents.
 
 For a candidate, the automation checks the persisted enabled flag and address, claims the notification key for two minutes, then sends one bounded HTTP request. Reposts of the same key during that window are suppressed, including a quick snooze. A later snooze or next day's recurrence can trigger again. The key and claim time survive process recreation. A failed request is still claimed; there is no delayed retry that might turn the lights on after the alarm. This limits duplicate actions but cannot establish a unique alarm identity across notification keys.
 
@@ -21,11 +21,11 @@ The listener is system-bound and works without the UI open when Android delivers
 
 ## Privacy and permissions
 
-Notification access is a broad Android permission. The service filters the package before processing and retains only category, the presence of a full-screen intent, a timestamp and the last result. It never stores notification text. `INTERNET` is required for direct WLED HTTP. WLED uses plain HTTP on the LAN, so Android cleartext traffic is enabled. The address parser accepts only private IPv4 addresses or `.local` names, but DNS and network routing still require trust in the local network.
+Notification access is a broad Android permission. The service filters by package and records the last event's timestamp, category, flags used for classification, channel, group and result. It never stores notification text. `INTERNET` is required for direct WLED HTTP. WLED uses plain HTTP on the LAN, so Android cleartext traffic is enabled. The address parser accepts only private IPv4 addresses or `.local` names, but DNS and network routing still require trust in the local network.
 
 ## What physical testing must establish
 
-Record device model, Android and One UI versions, Samsung Clock version, WLED firmware, notification access and battery settings. For each case, record the diagnostic category/full-screen fields, whether WLED changed state, and elapsed time:
+Record device model, Android and One UI versions, Samsung Clock version, WLED firmware, notification access and battery settings. For each case, record the diagnostic fields, whether WLED changed state, and elapsed time:
 
 1. Create, edit, disable and delete an alarm; confirm no light activation.
 2. Ring an alarm with the screen unlocked, then locked and off.

@@ -4,9 +4,9 @@ WLED Alarm Sync is a small Android app that aims to turn on a WLED light when Sa
 
 ## Status
 
-This is a proof of concept. The app can store one WLED address and brightness, test the connection, request notification access, and respond to a narrowly classified Samsung Clock notification. **Alarm detection has not been tested on a physical Samsung phone.** Do not rely on the light as your only alarm.
+This is a proof of concept. The app can store one WLED address and brightness, test the connection, request notification access, and respond to a narrowly classified Samsung Clock notification. A Galaxy S24 confirmed delivery of a ringing notification. End-to-end activation with the revised detector still needs a device test.
 
-The detector listens for a Samsung Clock notification marked as an alarm with a full-screen intent. Android does not expose a universal “alarm is ringing” event to other apps. The exact Samsung notification fields may differ by device or Clock version. See [the detection notes](docs/alarm-detection.md).
+The detector listens for a Samsung Clock notification marked as an alarm. It looks for a full-screen intent or the firing channel and alarm group observed on the Galaxy S24. The exact notification fields may differ by device or Clock version. See [the detection notes](docs/alarm-detection.md).
 
 ## Requirements and installation
 
@@ -20,7 +20,7 @@ Enter the WLED address, choose brightness, and tap **Test connection**. Open not
 
 ## Permissions and privacy
 
-Notification access lets the app observe notifications. Android grants it broadly, but the service processes only Samsung Clock and stores no notification text. It keeps the last event's category, timestamp, full-screen flag and execution result on the phone for diagnosis. Internet access is used only for the configured WLED address. There are no accounts, analytics, ads, backend or cloud calls.
+Notification access lets the app observe notifications. The service processes only Samsung Clock. It keeps the last event's timestamp, classification metadata and execution result on the phone for diagnosis. It stores no notification text. Internet access is used only for the configured WLED address. There are no accounts, analytics, ads, backend or cloud calls.
 
 WLED's local API uses unencrypted HTTP. Use a trusted local network. The app does not turn the light off when an alarm is dismissed.
 
