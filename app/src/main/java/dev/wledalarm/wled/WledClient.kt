@@ -43,23 +43,33 @@ class WledClient(
         }
     }
 
-    fun applyPreset(address: DeviceAddress, presetId: Int): WledResult {
-        if (presetId !in WledPreset.ID_RANGE) return WledResult.Failure("Invalid preset")
-        return request(address.stateUri().toURL(), """{"on":true,"ps":$presetId}""") { response ->
-            response.optBoolean("success", false)
-        }
+    suspend fun applyPreset(address: DeviceAddress, presetId: Int, brightness: Int): WledResult {
+        val url = address.stateUri().toURL()
+        return PresetActivation { body, valid ->
+            request(url, body, PRESET_REQUEST_TIMEOUTS, valid)
+        }.apply(presetId, brightness)
     }
 
-    private fun request(url: URL, body: String?, valid: (JSONObject) -> Boolean): WledResult = try {
-        execute(url, body, valid)
+    private fun request(
+        url: URL,
+        body: String?,
+        timeouts: RequestTimeouts = DEFAULT_TIMEOUTS,
+        valid: (JSONObject) -> Boolean
+    ): WledResult = try {
+        execute(url, body, timeouts, valid)
     } catch (error: IOException) {
         WledResult.Failure(error.javaClass.simpleName)
     } catch (error: JSONException) {
         WledResult.Failure(error.javaClass.simpleName)
     }
 
-    private fun execute(url: URL, body: String?, valid: (JSONObject) -> Boolean): WledResult {
-        val connection = openConnection(url, body)
+    private fun execute(
+        url: URL,
+        body: String?,
+        timeouts: RequestTimeouts,
+        valid: (JSONObject) -> Boolean
+    ): WledResult {
+        val connection = openConnection(url, body, timeouts)
         return try {
             writeBody(connection, body)
             readResponse(connection, valid)
@@ -72,17 +82,18 @@ class WledClient(
         if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
     }
 
-    private fun openConnection(url: URL, body: String?): HttpURLConnection = connectionFactory(url).apply {
-        connectTimeout = CONNECT_TIMEOUT_MILLIS
-        readTimeout = READ_TIMEOUT_MILLIS
-        instanceFollowRedirects = false
-        requestMethod = if (body == null) "GET" else "POST"
-        setRequestProperty("Accept", "application/json")
-        if (body != null) {
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json")
+    private fun openConnection(url: URL, body: String?, timeouts: RequestTimeouts): HttpURLConnection =
+        connectionFactory(url).apply {
+            connectTimeout = timeouts.connectMillis
+            readTimeout = timeouts.readMillis
+            instanceFollowRedirects = false
+            requestMethod = if (body == null) "GET" else "POST"
+            setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
         }
-    }
 
     private fun readResponse(connection: HttpURLConnection, valid: (JSONObject) -> Boolean): WledResult {
         if (connection.responseCode !in HTTP_OK_MIN..HTTP_OK_MAX) {
@@ -95,10 +106,12 @@ class WledClient(
     }
 
     companion object {
-        private const val CONNECT_TIMEOUT_MILLIS = 2_000
-        private const val READ_TIMEOUT_MILLIS = 3_000
+        private val DEFAULT_TIMEOUTS = RequestTimeouts(2_000, 3_000)
+        private val PRESET_REQUEST_TIMEOUTS = RequestTimeouts(550, 700)
         private const val HTTP_OK_MIN = 200
         private const val HTTP_OK_MAX = 299
         fun buildTurnOnBody(brightness: Int): String = "{\"on\":true,\"bri\":$brightness}"
     }
 }
+
+private data class RequestTimeouts(val connectMillis: Int, val readMillis: Int)

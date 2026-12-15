@@ -38,10 +38,14 @@ internal class WledSetup(
         private set
     private var discoveryJob: Job? = null
     private var presetJob: Job? = null
+    private var connectionJob: Job? = null
 
     fun clearDeviceResults() {
         presetJob?.cancel()
-        state = state.copy(isLoadingPresets = false, presets = null, presetError = null, connection = null)
+        connectionJob?.cancel()
+        state = state.copy(
+            isLoadingPresets = false, presets = null, presetError = null, isTesting = false, connection = null
+        )
     }
 
     fun stopDiscovery() {
@@ -51,7 +55,7 @@ internal class WledSetup(
     fun testConnection() {
         val address = DeviceAddress.parse(currentAddress()) ?: return
         state = state.copy(isTesting = true)
-        scope.launch {
+        connectionJob = scope.launch {
             val result = withContext(Dispatchers.IO) { WledClient().test(address) }
             val message = when (result) {
                 WledResult.Success -> context.getString(R.string.connection_success)

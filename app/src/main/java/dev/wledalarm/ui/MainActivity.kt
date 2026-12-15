@@ -9,14 +9,13 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -46,7 +45,9 @@ import androidx.compose.ui.unit.dp
 import dev.wledalarm.R
 import dev.wledalarm.alarm.SamsungAlarmListener
 import dev.wledalarm.settings.AppSettings
+import dev.wledalarm.settings.DeviceSettings
 import dev.wledalarm.settings.MAX_BRIGHTNESS
+import dev.wledalarm.settings.MAX_WLED_DEVICES
 import dev.wledalarm.settings.MIN_BRIGHTNESS
 import dev.wledalarm.settings.SettingsStore
 import dev.wledalarm.wled.DeviceAddress
@@ -56,29 +57,46 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
 class MainActivity : ComponentActivity() {
+    private companion object {
+        const val APPEARANCE_KEY = "appearance"
+    }
+
     private val store by lazy { SettingsStore(this) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var current by mutableStateOf(AppSettings())
     private var permissionGranted by mutableStateOf(false)
     private var lastEvent by mutableStateOf("")
     private var lastResult by mutableStateOf("")
-    private val wledSetup by lazy { WledSetup(applicationContext, scope) { current.address } }
+    private var appearance by mutableStateOf(Appearance.SYSTEM)
+    private val wledSetup: WledSetup by lazy { WledSetup(applicationContext, scope) { editor.device.address } }
+    private val editor: DeviceEditor by lazy { DeviceEditor(store) { wledSetup.clearDeviceResults() } }
     private val diagnosticListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshDiagnostics() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val savedAppearance = getPreferences(MODE_PRIVATE).getString(APPEARANCE_KEY, null)
+        appearance = Appearance.entries.firstOrNull { it.name == savedAppearance } ?: Appearance.SYSTEM
+        enableEdgeToEdge()
         refresh()
         setContent {
-            MaterialTheme {
+            WledTheme(appearance, window) {
                 MainScreen(
-                    state = ScreenState(current, permissionGranted, lastEvent, lastResult, wledSetup.state),
+                    state = ScreenState(
+                        editor.settings,
+                        editor.selected,
+                        permissionGranted,
+                        lastEvent,
+                        lastResult,
+                        wledSetup.state,
+                        appearance
+                    ),
                     actions = ScreenActions(
-                        ::save,
+                        editor,
                         ::openNotificationAccess,
                         wledSetup::testConnection,
                         wledSetup::discover,
                         wledSetup::loadPresets,
-                        ::openAppSettings
+                        ::openAppSettings,
+                        ::changeAppearance
                     )
                 )
             }
@@ -103,7 +121,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refresh() {
-        current = store.read()
         refreshDiagnostics()
         val manager = getSystemService(NotificationManager::class.java)
         val listener = ComponentName(this, SamsungAlarmListener::class.java)
@@ -115,13 +132,6 @@ class MainActivity : ComponentActivity() {
         lastResult = store.lastResult()
     }
 
-    private fun save(settings: AppSettings) {
-        val changedDevice = settings.address != current.address
-        if (changedDevice) wledSetup.clearDeviceResults()
-        current = if (changedDevice) settings.copy(presetId = null) else settings
-        store.save(current)
-    }
-
     private fun openNotificationAccess() {
         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
@@ -130,34 +140,104 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
+    private fun changeAppearance(selection: Appearance) {
+        appearance = selection
+        getPreferences(MODE_PRIVATE).edit().putString(APPEARANCE_KEY, selection.name).apply()
+    }
+
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
     }
 }
 
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Composable
+private fun DeviceControls(state: ScreenState, actions: ScreenActions) {
+    val device = state.device
+    val address = DeviceAddress.parse(device.address)
+    val duplicate = address != null && state.settings.devices.withIndex().any {
+        it.index != state.selectedDevice && DeviceAddress.parse(it.value.address) == address
+    }
+    DevicePicker(state, actions.editor)
+    OutlinedTextField(
+        value = device.address,
+        onValueChange = { actions.editor.update(device.copy(address = it)) },
+        label = { Text(stringResource(R.string.device_address)) },
+        supportingText = {
+            Text(stringResource(if (duplicate) R.string.duplicate_address else R.string.address_hint))
+        },
+        isError = duplicate || (device.address.isNotBlank() && address == null),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    DiscoveryControls(state, actions)
+    PresetControls(state, actions)
+    if (state.settings.devices.size > 1 || device.address.isNotBlank()) {
+        TextButton(onClick = actions.editor::remove) { Text(stringResource(R.string.remove_device)) }
+    }
+}
+
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Composable
+private fun DevicePicker(state: ScreenState, editor: DeviceEditor) {
+    var expanded by remember { mutableStateOf(false) }
+    val devices = state.settings.devices
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            val label = stringResource(R.string.device_number, state.selectedDevice + 1)
+            if (devices.size == 1) {
+                Text(label, style = MaterialTheme.typography.titleMedium)
+            } else {
+                TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.edit_device, label)) }
+            }
+            DropdownMenu(expanded, { expanded = false }) {
+                devices.forEachIndexed { index, device ->
+                    val name = stringResource(R.string.device_number, index + 1)
+                    val detail = device.address.ifBlank { stringResource(R.string.unconfigured_device) }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.device_picker_entry, name, detail)) },
+                        onClick = {
+                            expanded = false
+                            editor.select(index)
+                        }
+                    )
+                }
+            }
+        }
+        TextButton(onClick = editor::add, enabled = devices.size < MAX_WLED_DEVICES) {
+            Text(stringResource(R.string.add_device))
+        }
+    }
+}
+
 private data class ScreenState(
     val settings: AppSettings,
+    val selectedDevice: Int,
     val permissionGranted: Boolean,
     val lastEvent: String,
     val lastResult: String,
-    val setup: WledSetupState
-)
+    val setup: WledSetupState,
+    val appearance: Appearance
+) {
+    val device: DeviceSettings get() = settings.devices[selectedDevice]
+}
 
 private data class ScreenActions(
-    val onSettingsChange: (AppSettings) -> Unit,
+    val editor: DeviceEditor,
     val onPermissionClick: () -> Unit,
     val onTestClick: () -> Unit,
     val onDiscover: () -> Unit,
     val onLoadPresets: () -> Unit,
-    val onAppSettings: () -> Unit
+    val onAppSettings: () -> Unit,
+    val onAppearanceChange: (Appearance) -> Unit
 )
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
 private fun MainScreen(state: ScreenState, actions: ScreenActions) {
     val settings = state.settings
-    val canEnableSync = state.permissionGranted && DeviceAddress.parse(settings.address) != null
+    val canEnableSync = state.permissionGranted && settings.devices.any { DeviceAddress.parse(it.address) != null }
     Scaffold { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
@@ -169,7 +249,7 @@ private fun MainScreen(state: ScreenState, actions: ScreenActions) {
                     value = settings.isEnabled,
                     enabled = settings.isEnabled || canEnableSync,
                     role = Role.Switch,
-                    onValueChange = { actions.onSettingsChange(settings.copy(isEnabled = it)) }
+                    onValueChange = actions.editor::setAlarmEnabled
                 ),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -186,33 +266,22 @@ private fun MainScreen(state: ScreenState, actions: ScreenActions) {
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
-            OutlinedTextField(
-                value = settings.address,
-                onValueChange = { actions.onSettingsChange(settings.copy(address = it)) },
-                label = { Text(stringResource(R.string.device_address)) },
-                supportingText = { Text(stringResource(R.string.address_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            DiscoveryControls(state, actions)
-            PresetControls(state, actions)
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.notification_access), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(if (state.permissionGranted) R.string.access_granted else R.string.access_missing))
-            Text(stringResource(R.string.access_explanation))
-            TextButton(onClick = actions.onPermissionClick) {
-                val label = if (state.permissionGranted) R.string.manage_access else R.string.open_access_settings
-                Text(stringResource(label))
+            if (!state.permissionGranted) {
+                Text(stringResource(R.string.access_explanation))
+                TextButton(onClick = actions.onPermissionClick) {
+                    Text(stringResource(R.string.open_access_settings))
+                }
             }
-            Text(stringResource(R.string.experimental_warning))
-            DiagnosticsButton(state, actions.onAppSettings)
+            DeviceControls(state, actions)
+            AppearancePicker(state.appearance, actions.onAppearanceChange)
+            DiagnosticsButton(state, actions)
         }
     }
 }
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
-private fun DiagnosticsButton(state: ScreenState, onAppSettings: () -> Unit) {
+private fun DiagnosticsButton(state: ScreenState, actions: ScreenActions) {
     var isOpen by remember { mutableStateOf(false) }
     TextButton(onClick = { isOpen = true }) { Text(stringResource(R.string.diagnostics)) }
     if (isOpen) {
@@ -228,10 +297,11 @@ private fun DiagnosticsButton(state: ScreenState, onAppSettings: () -> Unit) {
                     Text(stringResource(R.string.last_event, state.lastEvent.ifBlank { empty }))
                     Text(stringResource(R.string.last_result, state.lastResult.ifBlank { empty }))
                     Text(stringResource(R.string.battery_guidance))
+                    val access = if (state.permissionGranted) R.string.access_granted else R.string.access_missing
+                    Text(stringResource(R.string.notification_access_status, stringResource(access)))
+                    TextButton(onClick = actions.onPermissionClick) { Text(stringResource(R.string.manage_access)) }
+                    TextButton(onClick = actions.onAppSettings) { Text(stringResource(R.string.open_app_settings)) }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = onAppSettings) { Text(stringResource(R.string.open_app_settings)) }
             },
             confirmButton = {
                 TextButton(onClick = { isOpen = false }) { Text(stringResource(R.string.close)) }
@@ -248,7 +318,7 @@ private fun DiscoveryControls(state: ScreenState, actions: ScreenActions) {
         Text(stringResource(if (setup.isDiscovering) R.string.scanning else R.string.find_devices))
     }
     setup.devices.orEmpty().forEach { device ->
-        TextButton(onClick = { actions.onSettingsChange(state.settings.copy(address = device.address.host)) }) {
+        TextButton(onClick = { actions.editor.chooseDiscovered(device.address) }) {
             Text(stringResource(R.string.discovered_device, device.name, device.address.host))
         }
     }
@@ -260,7 +330,7 @@ private fun DiscoveryControls(state: ScreenState, actions: ScreenActions) {
     }
     Button(
         onClick = actions.onTestClick,
-        enabled = !setup.isTesting && DeviceAddress.parse(state.settings.address) != null
+        enabled = !setup.isTesting && DeviceAddress.parse(state.device.address) != null
     ) {
         Text(stringResource(if (setup.isTesting) R.string.testing_connection else R.string.test_connection))
     }
@@ -270,16 +340,14 @@ private fun DiscoveryControls(state: ScreenState, actions: ScreenActions) {
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
 private fun PresetControls(state: ScreenState, actions: ScreenActions) {
-    val settings = state.settings
+    val settings = state.device
     PresetMenu(state, actions)
-    if (settings.presetId == null) {
-        Text(stringResource(R.string.brightness, settings.brightness))
-        Slider(
-            value = settings.brightness.toFloat(),
-            onValueChange = { actions.onSettingsChange(settings.copy(brightness = it.toInt())) },
-            valueRange = MIN_BRIGHTNESS.toFloat()..MAX_BRIGHTNESS.toFloat()
-        )
-    }
+    Text(stringResource(R.string.brightness, settings.brightness))
+    Slider(
+        value = settings.brightness.toFloat(),
+        onValueChange = { actions.editor.update(settings.copy(brightness = it.toInt())) },
+        valueRange = MIN_BRIGHTNESS.toFloat()..MAX_BRIGHTNESS.toFloat()
+    )
 }
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
@@ -287,11 +355,11 @@ private fun PresetControls(state: ScreenState, actions: ScreenActions) {
 private fun PresetMenu(state: ScreenState, actions: ScreenActions) {
     val setup = state.setup
     val presets = setup.presets.orEmpty()
-    val settings = state.settings
+    val settings = state.device
     val selectedId = settings.presetId
-    var expanded by remember(settings.address) { mutableStateOf(false) }
+    var expanded by remember(state.selectedDevice, settings.address) { mutableStateOf(false) }
     val selection = if (selectedId == null) {
-        stringResource(R.string.use_brightness)
+        stringResource(R.string.keep_current_preset)
     } else {
         presets.firstOrNull { it.id == selectedId }?.name?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.preset_number, selectedId)
@@ -308,15 +376,15 @@ private fun PresetMenu(state: ScreenState, actions: ScreenActions) {
         }
         DropdownMenu(expanded, { expanded = false }, modifier = Modifier.heightIn(max = 320.dp)) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.use_brightness)) },
+                text = { Text(stringResource(R.string.keep_current_preset)) },
                 onClick = {
                     expanded = false
-                    actions.onSettingsChange(settings.copy(presetId = null))
+                    actions.editor.update(settings.copy(presetId = null))
                 }
             )
             PresetOptions(setup) { presetId ->
                 expanded = false
-                actions.onSettingsChange(settings.copy(presetId = presetId))
+                actions.editor.update(settings.copy(presetId = presetId))
             }
         }
     }

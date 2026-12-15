@@ -4,6 +4,8 @@ The Galaxy S24 (SM-S921B) turned on a physical WLED light with the screen on and
 
 On the same phone, the Phase 2 build discovered two controllers, passed the connection check against the configured controller, and opened its list of saved presets. The connection check preserved the earlier screen-off alarm result. A fresh alarm with the new build and physical activation of a selected preset remain unverified.
 
+On the Galaxy S24, the Phase 3 build showed two configured controllers and kept the alarm switch enabled. A real alarm with the screen on produced a successful WLED response from both controllers. The two-controller screen-off test and the case with one controller offline still need a device check.
+
 Discovery uses [Android Network Service Discovery](https://developer.android.com/reference/android/net/nsd/NsdManager) and the [service advertised by WLED](https://github.com/wled/WLED/blob/main/wled00/wled.cpp). Preset names come from [WLED's preset catalog](https://kno.wled.ge/features/presets/#obtaining-preset-list).
 
 ## Repeat on each device
@@ -13,8 +15,12 @@ Record the phone model, Android and One UI versions, Clock version, WLED firmwar
 | Case | Expected observation |
 | --- | --- |
 | Open the app with notification access denied | It explains the permission and offers a link to Android settings. An existing sync configuration can still be switched off. |
+| Return after granting notification access | The setup prompt disappears. Diagnostics shows the permission status and offers a link to Android settings. |
+| Select Dark or Light, then reopen the app | The choice persists and the app controls, menus, dialogs and system bar icons remain legible. System follows the phone's theme. |
 | Scan with a WLED controller advertising mDNS | The controller appears and can be selected. A network without a discoverable controller offers manual entry. |
-| Open Alarm action, then select a preset | The picker loads saved presets automatically and shows their names or slot numbers. The selected ID survives reopening the app. Choosing brightness clears it. |
+| Open Alarm action, then select a preset with a different saved brightness | The picker loads saved presets automatically. The selected ID survives reopening the app. When an alarm rings, WLED uses the preset's colors and effects and the app's brightness. **Keep current preset** changes brightness while leaving current colors and effects in place. |
+| Upgrade with one configured controller, then add a second | Device 1 keeps its address, brightness or preset, and the global alarm switch retains its state. Choose a different action for Device 2 and verify both settings after reopening. |
+| With two configured controllers, ring a screen-off alarm | Each reachable controller applies its own action. Repeat with one controller disconnected. Diagnostics shows the outcome for each configured address that was attempted. |
 | Schedule, edit, disable or delete an alarm | The light stays unchanged. |
 | Ring an alarm with the screen on, then with the phone locked and screen off | The chosen brightness or preset applies once per alarm. Separate the two tests by more than two minutes. |
 | Run a Samsung Clock timer to completion | The light stays unchanged. |

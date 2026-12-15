@@ -2,28 +2,38 @@ package dev.wledalarm.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import dev.wledalarm.wled.WledPreset
+import org.json.JSONException
 
 class SettingsStore(context: Context) {
     private companion object {
-        const val DEFAULT_BRIGHTNESS = 128
         const val DUPLICATE_WINDOW_MILLIS = 120_000L
     }
     private val preferences = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     fun read(): AppSettings = AppSettings(
-        address = preferences.getString("address", "").orEmpty(),
-        brightness = preferences.getInt("brightness", DEFAULT_BRIGHTNESS),
-        isEnabled = preferences.getBoolean("enabled", false),
-        presetId = preferences.getInt("preset_id", 0).takeIf { it in WledPreset.ID_RANGE }
+        devices = readDevices(),
+        isEnabled = preferences.getBoolean("enabled", false)
     )
+
+    private fun readDevices(): List<DeviceSettings> {
+        val saved = preferences.getString("devices", null) ?: return listOf(preferences.readLegacyDevice())
+        return try {
+            DeviceSettingsJson.read(saved).ifEmpty { listOf(DeviceSettings()) }
+        } catch (_: JSONException) {
+            Log.w("WledAlarmSettings", "Saved controller list could not be read")
+            listOf(DeviceSettings())
+        }
+    }
 
     fun save(settings: AppSettings) {
         preferences.edit()
-            .putString("address", settings.address)
-            .putInt("brightness", settings.brightness)
+            .putString("devices", DeviceSettingsJson.write(settings.devices))
+            .remove("address")
+            .remove("brightness")
+            .remove("preset_id")
             .putBoolean("enabled", settings.isEnabled)
-            .putInt("preset_id", settings.presetId ?: 0)
             .apply()
     }
 
@@ -55,3 +65,9 @@ class SettingsStore(context: Context) {
         return preferences.edit().putString("claimed_key", key).putLong("claimed_time", nowMillis).commit()
     }
 }
+
+private fun SharedPreferences.readLegacyDevice(): DeviceSettings = DeviceSettings(
+    address = getString("address", "").orEmpty(),
+    brightness = getInt("brightness", DEFAULT_BRIGHTNESS).coerceIn(MIN_BRIGHTNESS, MAX_BRIGHTNESS),
+    presetId = getInt("preset_id", 0).takeIf { it in WledPreset.ID_RANGE }
+)

@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,15 +65,45 @@ class WledClientTest {
         assertEquals(listOf(WledPreset(3, "Warm"), WledPreset(10, "Morning")), presets)
     }
 
-    @Test fun appliesPresetWithoutOverwritingItsBrightness() {
-        val connection = FakeConnection()
+    @Test fun appliesBrightnessOnlyAfterWledConfirmsPreset() = runBlocking {
+        val initialState = FakeConnection(response = """{"ps":3}""")
+        val preset = FakeConnection()
+        val pendingState = FakeConnection(response = """{"ps":3}""")
+        val appliedState = FakeConnection(response = """{"ps":7,"bri":220}""")
+        val brightness = FakeConnection()
+        val requests = ArrayDeque(listOf(initialState, preset, pendingState, appliedState, brightness))
         val client = WledClient { url ->
             assertEquals("/json/state", url.path)
-            connection
+            requests.removeFirst()
         }
-        assertEquals(WledResult.Success, client.applyPreset(address, 7))
-        assertEquals("""{"on":true,"ps":7}""", connection.sent.toString())
-        assertFalse(connection.instanceFollowRedirects)
+        assertEquals(WledResult.Success, client.applyPreset(address, 7, 42))
+        assertEquals("""{"ps":7}""", preset.sent.toString())
+        assertEquals("GET", pendingState.requestMethod)
+        assertEquals("GET", appliedState.requestMethod)
+        assertEquals("""{"on":true,"bri":42}""", brightness.sent.toString())
+        assertFalse(brightness.instanceFollowRedirects)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test fun adjustsBrightnessWithoutRestartingAnAlreadyActivePreset() = runBlocking {
+        val brightness = FakeConnection()
+        val requests = ArrayDeque(listOf(FakeConnection(response = """{"ps":7}"""), brightness))
+        val client = WledClient { requests.removeFirst() }
+
+        assertEquals(WledResult.Success, client.applyPreset(address, 7, 42))
+        assertEquals("""{"on":true,"bri":42}""", brightness.sent.toString())
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test fun neverSendsBrightnessWhenPresetDoesNotTakeEffect() = runBlocking {
+        val preset = FakeConnection()
+        val states = List(3) { FakeConnection(response = """{"ps":3}""") }
+        val requests = ArrayDeque(listOf(FakeConnection(response = """{"ps":3}"""), preset) + states)
+        val client = WledClient { requests.removeFirst() }
+
+        assertTrue(client.applyPreset(address, 7, 42) is WledResult.Failure)
+        assertTrue(states.all { it.requestMethod == "GET" })
+        assertTrue(requests.isEmpty())
     }
 
     @Test fun discoveryRequiresWledIdentity() {

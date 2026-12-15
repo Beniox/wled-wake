@@ -4,14 +4,18 @@ import dev.wledalarm.alarm.AlarmClassification
 import dev.wledalarm.alarm.AlarmSignal
 import dev.wledalarm.alarm.SamsungAlarmClassifier
 import dev.wledalarm.settings.AppSettings
+import dev.wledalarm.settings.DeviceSettings
 import dev.wledalarm.wled.DeviceAddress
 import dev.wledalarm.wled.WledResult
 
 interface AutomationPort {
     fun settings(): AppSettings
     fun claim(key: String, nowMillis: Long): Boolean
-    fun activate(address: DeviceAddress, settings: AppSettings): WledResult
+    suspend fun activate(targets: List<ActivationTarget>): List<DeviceActivation>
 }
+
+data class ActivationTarget(val number: Int, val address: DeviceAddress, val settings: DeviceSettings)
+data class DeviceActivation(val number: Int, val result: WledResult)
 
 sealed interface AutomationOutcome {
     data object Ignored : AutomationOutcome
@@ -19,7 +23,7 @@ sealed interface AutomationOutcome {
     data object Duplicate : AutomationOutcome
     data object InvalidAddress : AutomationOutcome
     data object Stale : AutomationOutcome
-    data class Executed(val result: WledResult) : AutomationOutcome
+    data class Executed(val devices: List<DeviceActivation>) : AutomationOutcome
 }
 
 class Automation(private val port: AutomationPort) {
@@ -27,17 +31,23 @@ class Automation(private val port: AutomationPort) {
         const val MAX_EVENT_AGE_MILLIS = 15_000L
     }
 
-    fun handle(signal: AlarmSignal, nowMillis: Long): AutomationOutcome {
+    suspend fun handle(signal: AlarmSignal, nowMillis: Long): AutomationOutcome {
         val settings = port.settings()
-        val address = DeviceAddress.parse(settings.address)
+        val targets = targetsFor(settings)
         return when {
             SamsungAlarmClassifier.classify(signal) != AlarmClassification.RINGING_CANDIDATE ->
                 AutomationOutcome.Ignored
             !settings.isEnabled -> AutomationOutcome.Disabled
-            address == null -> AutomationOutcome.InvalidAddress
+            targets.isEmpty() -> AutomationOutcome.InvalidAddress
             nowMillis - signal.postedAtMillis > MAX_EVENT_AGE_MILLIS -> AutomationOutcome.Stale
             !port.claim(signal.notificationKey, nowMillis) -> AutomationOutcome.Duplicate
-            else -> AutomationOutcome.Executed(port.activate(address, settings))
+            else -> AutomationOutcome.Executed(port.activate(targets))
         }
     }
+
+    private fun targetsFor(settings: AppSettings): List<ActivationTarget> = settings.devices
+        .mapIndexedNotNull { index, device ->
+            DeviceAddress.parse(device.address)?.let { address -> ActivationTarget(index + 1, address, device) }
+        }
+        .distinctBy { it.address }
 }

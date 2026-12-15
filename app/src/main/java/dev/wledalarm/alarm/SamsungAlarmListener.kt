@@ -4,12 +4,13 @@ import android.app.Notification
 import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import dev.wledalarm.automation.ActivationTarget
 import dev.wledalarm.automation.Automation
 import dev.wledalarm.automation.AutomationOutcome
 import dev.wledalarm.automation.AutomationPort
+import dev.wledalarm.automation.DeviceActivation
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.SettingsStore
-import dev.wledalarm.wled.DeviceAddress
 import dev.wledalarm.wled.WledClient
 import dev.wledalarm.wled.WledResult
 import java.text.DateFormat
@@ -17,7 +18,10 @@ import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -46,7 +50,7 @@ class SamsungAlarmListener : NotificationListenerService() {
         scope.launch { eventMutex.withLock { process(signal) } }
     }
 
-    private fun process(signal: AlarmSignal) {
+    private suspend fun process(signal: AlarmSignal) {
         val store = SettingsStore(applicationContext)
         val stamp = DateFormat.getDateTimeInstance().format(Date(signal.postedAtMillis))
         val category = signal.category ?: "none"
@@ -57,9 +61,9 @@ class SamsungAlarmListener : NotificationListenerService() {
         val port = object : AutomationPort {
             override fun settings(): AppSettings = store.read()
             override fun claim(key: String, nowMillis: Long): Boolean = store.claimEvent(key, nowMillis)
-            override fun activate(address: DeviceAddress, settings: AppSettings): WledResult {
+            override suspend fun activate(targets: List<ActivationTarget>): List<DeviceActivation> {
                 store.recordResult("$stamp WLED request started ($powerState)")
-                return activateWled(power, address, settings)
+                return activateWled(power, targets)
             }
         }
         val outcome = Automation(port).handle(signal, System.currentTimeMillis())
@@ -68,27 +72,39 @@ class SamsungAlarmListener : NotificationListenerService() {
         }
     }
 
-    private fun activateWled(power: PowerManager, address: DeviceAddress, settings: AppSettings): WledResult {
+    private suspend fun activateWled(power: PowerManager, targets: List<ActivationTarget>): List<DeviceActivation> {
         val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wledalarm:activate")
         wakeLock.acquire(WLED_WAKE_TIMEOUT_MILLIS)
         return try {
-            val client = WledClient()
-            val presetId = settings.presetId
-            if (presetId == null) client.turnOn(address, settings.brightness) else client.applyPreset(address, presetId)
+            coroutineScope { targets.map { target -> async { sendCommand(target) } }.awaitAll() }
         } finally {
             wakeLock.release()
         }
+    }
+
+    private suspend fun sendCommand(target: ActivationTarget): DeviceActivation {
+        val client = WledClient()
+        val presetId = target.settings.presetId
+        val result = if (presetId == null) {
+            client.turnOn(target.address, target.settings.brightness)
+        } else {
+            client.applyPreset(target.address, presetId, target.settings.brightness)
+        }
+        return DeviceActivation(target.number, result)
     }
 
     private fun AutomationOutcome.description(): String = when (this) {
         AutomationOutcome.Ignored -> "Ignored notification"
         AutomationOutcome.Disabled -> "Sync disabled"
         AutomationOutcome.Duplicate -> "Duplicate event"
-        AutomationOutcome.InvalidAddress -> "Invalid device address"
+        AutomationOutcome.InvalidAddress -> "No valid WLED device address"
         AutomationOutcome.Stale -> "Alarm arrived too late"
-        is AutomationOutcome.Executed -> when (val execution = result) {
-            WledResult.Success -> "WLED activated"
-            is WledResult.Failure -> "WLED failed: ${execution.reason}"
+        is AutomationOutcome.Executed -> devices.joinToString(separator = "; ") { device ->
+            val status = when (val result = device.result) {
+                WledResult.Success -> "WLED activated"
+                is WledResult.Failure -> "WLED failed: ${result.reason}"
+            }
+            "Device ${device.number}: $status"
         }
     }
 

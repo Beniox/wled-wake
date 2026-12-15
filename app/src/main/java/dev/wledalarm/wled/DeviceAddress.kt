@@ -21,7 +21,13 @@ value class DeviceAddress private constructor(val host: String) {
             val hasInvalidCharacters = candidate.any { it.isWhitespace() || it in "/:@?#" }
             val isValid = candidate.isNotEmpty() && !hasInvalidCharacters &&
                 (isPrivateIpv4(candidate) || isLocalHostname(candidate))
-            return if (isValid) DeviceAddress(candidate) else null
+            return if (isValid) DeviceAddress(canonicalHost(candidate)) else null
+        }
+
+        private fun canonicalHost(host: String): String = if (isLocalHostname(host)) {
+            host.lowercase()
+        } else {
+            host.split('.').joinToString(".") { it.toInt().toString() }
         }
 
         private fun isLocalHostname(host: String): Boolean = host.endsWith(".local", ignoreCase = true) &&

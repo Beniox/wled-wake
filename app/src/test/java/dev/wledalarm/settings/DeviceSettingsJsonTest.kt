@@ -1,0 +1,18 @@
+package dev.wledalarm.settings
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class DeviceSettingsJsonTest {
+    @Test fun preservesDeviceOrderAndSeparateActions() {
+        val devices = listOf(DeviceSettings("lamp.local", 64), DeviceSettings("192.168.1.30", presetId = 12))
+
+        assertEquals(devices, DeviceSettingsJson.read(DeviceSettingsJson.write(devices)))
+    }
+
+    @Test fun handlesMissingPresetAndBrightnessInPreviouslySavedEntry() {
+        val devices = DeviceSettingsJson.read("""[{"address":"lamp.local"}]""")
+
+        assertEquals(listOf(DeviceSettings("lamp.local")), devices)
+    }
+}
