@@ -6,6 +6,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,5 +51,34 @@ class WledClientTest {
         val connection = FakeConnection(response = "{\"ver\":\"0.15.0\"}")
         assertEquals(WledResult.Success, WledClient { connection }.test(address))
         assertEquals("GET", connection.requestMethod)
+    }
+
+    @Test fun loadsOnlyValidPresetSlotsInNumericOrder() {
+        val response = """{"10":{"n":"Morning"},"0":{},"3":{"n":"Warm"},"251":{},"9":false}"""
+        val client = WledClient { url ->
+            assertEquals("/presets.json", url.path)
+            FakeConnection(response = response)
+        }
+        val (result, presets) = client.readPresets(address)
+        assertEquals(WledResult.Success, result)
+        assertEquals(listOf(WledPreset(3, "Warm"), WledPreset(10, "Morning")), presets)
+    }
+
+    @Test fun appliesPresetWithoutOverwritingItsBrightness() {
+        val connection = FakeConnection()
+        val client = WledClient { url ->
+            assertEquals("/json/state", url.path)
+            connection
+        }
+        assertEquals(WledResult.Success, client.applyPreset(address, 7))
+        assertEquals("""{"on":true,"ps":7}""", connection.sent.toString())
+        assertFalse(connection.instanceFollowRedirects)
+    }
+
+    @Test fun discoveryRequiresWledIdentity() {
+        val otherDevice = WledClient { FakeConnection(response = """{"ver":"1.0"}""") }
+        val wled = WledClient { FakeConnection(response = """{"brand":"WLED","leds":{"count":12}}""") }
+        assertFalse(otherDevice.isWledDevice(address))
+        assertTrue(wled.isWledDevice(address))
     }
 }

@@ -6,5 +6,6 @@ const val MAX_BRIGHTNESS = 255
 data class AppSettings(
     val address: String = "",
     val brightness: Int = 128,
-    val isEnabled: Boolean = false
+    val isEnabled: Boolean = false,
+    val presetId: Int? = null
 )

@@ -57,22 +57,24 @@ class SamsungAlarmListener : NotificationListenerService() {
         val port = object : AutomationPort {
             override fun settings(): AppSettings = store.read()
             override fun claim(key: String, nowMillis: Long): Boolean = store.claimEvent(key, nowMillis)
-            override fun activate(address: DeviceAddress, brightness: Int): WledResult {
+            override fun activate(address: DeviceAddress, settings: AppSettings): WledResult {
                 store.recordResult("$stamp WLED request started ($powerState)")
-                return activateWled(power, address, brightness)
+                return activateWled(power, address, settings)
             }
         }
         val outcome = Automation(port).handle(signal, System.currentTimeMillis())
-        if (outcome != AutomationOutcome.Duplicate) {
+        if (outcome != AutomationOutcome.Duplicate && outcome != AutomationOutcome.Ignored) {
             store.recordResult("$stamp ${outcome.description()} ($powerState)")
         }
     }
 
-    private fun activateWled(power: PowerManager, address: DeviceAddress, brightness: Int): WledResult {
+    private fun activateWled(power: PowerManager, address: DeviceAddress, settings: AppSettings): WledResult {
         val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wledalarm:activate")
         wakeLock.acquire(WLED_WAKE_TIMEOUT_MILLIS)
         return try {
-            WledClient().turnOn(address, brightness)
+            val client = WledClient()
+            val presetId = settings.presetId
+            if (presetId == null) client.turnOn(address, settings.brightness) else client.applyPreset(address, presetId)
         } finally {
             wakeLock.release()
         }
@@ -83,6 +85,7 @@ class SamsungAlarmListener : NotificationListenerService() {
         AutomationOutcome.Disabled -> "Sync disabled"
         AutomationOutcome.Duplicate -> "Duplicate event"
         AutomationOutcome.InvalidAddress -> "Invalid device address"
+        AutomationOutcome.Stale -> "Alarm arrived too late"
         is AutomationOutcome.Executed -> when (val execution = result) {
             WledResult.Success -> "WLED activated"
             is WledResult.Failure -> "WLED failed: ${execution.reason}"

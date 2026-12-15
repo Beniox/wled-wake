@@ -739,9 +739,6 @@ Implement only after the MVP is stable and the features are explicitly requested
 - Different settings for individual alarms where supported.
 - Sunrise effects before an alarm.
 - Configurable snooze behavior.
-- Additional alarm applications.
-- Android shortcuts.
-- Samsung Modes and Routines integration.
 
 Do not promise pre-alarm sunrise timing unless scheduled alarm information is reliable.
 

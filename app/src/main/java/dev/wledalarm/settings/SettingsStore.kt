@@ -1,6 +1,8 @@
 package dev.wledalarm.settings
 
 import android.content.Context
+import android.content.SharedPreferences
+import dev.wledalarm.wled.WledPreset
 
 class SettingsStore(context: Context) {
     private companion object {
@@ -12,7 +14,8 @@ class SettingsStore(context: Context) {
     fun read(): AppSettings = AppSettings(
         address = preferences.getString("address", "").orEmpty(),
         brightness = preferences.getInt("brightness", DEFAULT_BRIGHTNESS),
-        isEnabled = preferences.getBoolean("enabled", false)
+        isEnabled = preferences.getBoolean("enabled", false),
+        presetId = preferences.getInt("preset_id", 0).takeIf { it in WledPreset.ID_RANGE }
     )
 
     fun save(settings: AppSettings) {
@@ -20,12 +23,21 @@ class SettingsStore(context: Context) {
             .putString("address", settings.address)
             .putInt("brightness", settings.brightness)
             .putBoolean("enabled", settings.isEnabled)
+            .putInt("preset_id", settings.presetId ?: 0)
             .apply()
     }
 
     fun lastEvent(): String = preferences.getString("last_event", "").orEmpty()
 
     fun lastResult(): String = preferences.getString("last_result", "").orEmpty()
+
+    fun observe(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun stopObserving(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        preferences.unregisterOnSharedPreferenceChangeListener(listener)
+    }
 
     fun recordEvent(value: String) {
         preferences.edit().putString("last_event", value).apply()

@@ -15,11 +15,13 @@ class AutomationTest {
     private class FakePort : AutomationPort {
         var current = AppSettings("192.168.1.5", 128, true)
         var calls = 0
+        var activationSettings: AppSettings? = null
         val claimed = mutableSetOf<String>()
         override fun settings(): AppSettings = current
         override fun claim(key: String, nowMillis: Long): Boolean = claimed.add(key)
-        override fun activate(address: DeviceAddress, brightness: Int): WledResult {
+        override fun activate(address: DeviceAddress, settings: AppSettings): WledResult {
             calls++
+            activationSettings = settings
             return WledResult.Success
         }
     }
@@ -43,5 +45,18 @@ class AutomationTest {
         val port = FakePort().apply { current = current.copy(address = "example.com") }
         assertEquals(AutomationOutcome.InvalidAddress, Automation(port).handle(signal, 1_000))
         assertEquals(0, port.calls)
+    }
+
+    @Test fun staleAlarmDoesNotClaimOrSend() {
+        val port = FakePort()
+        assertEquals(AutomationOutcome.Stale, Automation(port).handle(signal, 30_000))
+        assertTrue(port.claimed.isEmpty())
+        assertEquals(0, port.calls)
+    }
+
+    @Test fun forwardsSelectedPresetToActivation() {
+        val port = FakePort().apply { current = current.copy(presetId = 7) }
+        Automation(port).handle(signal, 1_000)
+        assertEquals(7, port.activationSettings?.presetId)
     }
 }

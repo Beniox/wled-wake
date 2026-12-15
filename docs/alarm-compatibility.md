@@ -1,0 +1,25 @@
+# Compatibility checks
+
+The Galaxy S24 (SM-S921B) turned on a physical WLED light with the screen on and again with the screen off in user tests of the proof of concept. The phone reported Android 17, One UI build value 90000 and Samsung Clock 12.6.06.2. The WLED firmware version was not captured for those tests.
+
+On the same phone, the Phase 2 build discovered two controllers, passed the connection check against the configured controller, and opened its list of saved presets. The connection check preserved the earlier screen-off alarm result. A fresh alarm with the new build and physical activation of a selected preset remain unverified.
+
+Discovery uses [Android Network Service Discovery](https://developer.android.com/reference/android/net/nsd/NsdManager) and the [service advertised by WLED](https://github.com/wled/WLED/blob/main/wled00/wled.cpp). Preset names come from [WLED's preset catalog](https://kno.wled.ge/features/presets/#obtaining-preset-list).
+
+## Repeat on each device
+
+Record the phone model, Android and One UI versions, Clock version, WLED firmware, network setup, and any battery restrictions. Start with a preset that visibly turns on the light or a brightness setting you can distinguish from its current state.
+
+| Case | Expected observation |
+| --- | --- |
+| Open the app with notification access denied | It explains the permission and offers a link to Android settings. An existing sync configuration can still be switched off. |
+| Scan with a WLED controller advertising mDNS | The controller appears and can be selected. A network without a discoverable controller offers manual entry. |
+| Open Alarm action, then select a preset | The picker loads saved presets automatically and shows their names or slot numbers. The selected ID survives reopening the app. Choosing brightness clears it. |
+| Schedule, edit, disable or delete an alarm | The light stays unchanged. |
+| Ring an alarm with the screen on, then with the phone locked and screen off | The chosen brightness or preset applies once per alarm. Separate the two tests by more than two minutes. |
+| Run a Samsung Clock timer to completion | The light stays unchanged. |
+| Open Diagnostics after testing the WLED connection | The dialog shows the previous alarm result. The connection result stays on the setup screen. |
+| Disconnect WLED from the network and ring an alarm | The app records the failure and leaves the light unchanged if WLED comes back later. |
+| Repeat after reboot, removal from recents, battery saver and long idle | Record delivery and WLED behavior for each condition. Test after the first unlock following reboot. |
+
+Use the alarm event and result shown in the app to report ambiguous cases. Include whether the screen was off and whether the light changed during the alarm. Omit notification text and personal alarm labels.

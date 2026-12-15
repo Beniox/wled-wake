@@ -45,4 +45,6 @@ value class DeviceAddress private constructor(val host: String) {
     fun stateUri(): URI = URI("http://$host/json/state")
 
     fun infoUri(): URI = URI("http://$host/json/info")
+
+    fun presetsUri(): URI = URI("http://$host/presets.json")
 }
