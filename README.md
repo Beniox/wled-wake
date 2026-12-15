@@ -14,7 +14,9 @@ The detector listens for a Samsung Clock notification marked as an alarm. It loo
 - At least one WLED device reachable by private IPv4 address or `.local` hostname on the same local network. The app uses WLED's JSON API over HTTP.
 - JDK 17 or newer and an Android SDK with API 36 to build.
 
-Build with `./gradlew assembleDebug` and install `app/build/outputs/apk/debug/app-debug.apk` using Android Studio or `adb install -r app/build/outputs/apk/debug/app-debug.apk`. There is no release package yet.
+For local development, build with `./gradlew assembleDebug` and install `app/build/outputs/apk/debug/app-debug.apk`.
+
+For a smaller local install, run `./gradlew assembleRelease -PlocalRelease=true`, then `adb install -r app/build/outputs/apk/release/app-release.apk`. This signs the optimized APK with this machine’s debug key so it can update a build installed with the same key. For distribution, build without `localRelease` and sign the APK with a release key.
 
 1. If the red **Alarm detection not allowed** banner shows, tap **Allow** and enable WLED Alarm Sync (listed as **Samsung alarm detection**) in Android settings.
 2. Tap **Add light**. The app searches the Wi-Fi for WLED lights; tap one to add it, or type its address. Lights are listed by the name configured in WLED, with the address below. Up to four lights are supported.
