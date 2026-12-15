@@ -4,7 +4,7 @@ WLED Alarm Sync is a small Android app that aims to turn on a WLED light when Sa
 
 ## Status
 
-This is a proof of concept. The app can store one WLED address and brightness, test the connection, request notification access, and respond to a narrowly classified Samsung Clock notification. A Galaxy S24 confirmed delivery of a ringing notification. End-to-end activation with the revised detector still needs a device test.
+This is a proof of concept. The app can store one WLED address and brightness, test the connection, request notification access, and respond to a narrowly classified Samsung Clock notification. A Galaxy S24 turned on WLED with the screen on and with the screen off.
 
 The detector listens for a Samsung Clock notification marked as an alarm. It looks for a full-screen intent or the firing channel and alarm group observed on the Galaxy S24. The exact notification fields may differ by device or Clock version. See [the detection notes](docs/alarm-detection.md).
 
@@ -24,8 +24,10 @@ Notification access lets the app observe notifications. The service processes on
 
 WLED's local API uses unencrypted HTTP. Use a trusted local network. The app does not turn the light off when an alarm is dismissed.
 
+Android's wake lock permission lets the app keep the CPU awake briefly while sending the WLED command. The screen can stay off.
+
 ## Limitations
 
-Samsung-specific behavior, locked-screen delivery, battery management, snooze and timer separation all need physical testing. Notification access can be revoked, and Samsung deep sleep or an Android force-stop can prevent background delivery. A repeated notification is suppressed for two minutes; a quick snooze may therefore be missed. Network failures are reported locally and are not retried. Only private IPv4 addresses and `.local` hostnames are accepted; IPv6, custom ports, presets and discovery are not implemented.
+Compatibility across Samsung models, battery management, snooze and timer separation still need physical testing. Notification access can be revoked, and Samsung deep sleep or an Android force-stop can prevent background delivery. A repeated notification is suppressed for two minutes; a quick snooze may therefore be missed. Network failures are reported locally and are not retried. Only private IPv4 addresses and `.local` hostnames are accepted; IPv6, custom ports, presets and discovery are not implemented.
 
 The manual test procedure is in [the detection notes](docs/alarm-detection.md). Contributions with redacted notification metadata from real Samsung devices are especially useful. Include the device, Android, One UI and Clock versions and the observed alarm and timer behavior. Please do not include notification text or personal alarm labels.

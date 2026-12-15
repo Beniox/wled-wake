@@ -1,6 +1,7 @@
 package dev.wledalarm.alarm
 
 import android.app.Notification
+import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dev.wledalarm.automation.Automation
@@ -22,6 +23,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class SamsungAlarmListener : NotificationListenerService() {
+    private companion object {
+        const val WLED_WAKE_TIMEOUT_MILLIS = 8_000L
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val eventMutex = Mutex()
 
@@ -47,15 +52,30 @@ class SamsungAlarmListener : NotificationListenerService() {
         val category = signal.category ?: "none"
         val metadata = "category=$category fullScreen=${signal.hasFullScreenIntent} ongoing=${signal.isOngoing}"
         store.recordEvent("$stamp $metadata channel=${signal.channelId} group=${signal.notificationGroup}")
-        val client = WledClient()
+        val power = getSystemService(PowerManager::class.java)
+        val powerState = "interactive=${power.isInteractive} idle=${power.isDeviceIdleMode}"
         val port = object : AutomationPort {
             override fun settings(): AppSettings = store.read()
             override fun claim(key: String, nowMillis: Long): Boolean = store.claimEvent(key, nowMillis)
-            override fun activate(address: DeviceAddress, brightness: Int): WledResult =
-                client.turnOn(address, brightness)
+            override fun activate(address: DeviceAddress, brightness: Int): WledResult {
+                store.recordResult("$stamp WLED request started ($powerState)")
+                return activateWled(power, address, brightness)
+            }
         }
         val outcome = Automation(port).handle(signal, System.currentTimeMillis())
-        store.recordResult("$stamp ${outcome.description()}")
+        if (outcome != AutomationOutcome.Duplicate) {
+            store.recordResult("$stamp ${outcome.description()} ($powerState)")
+        }
+    }
+
+    private fun activateWled(power: PowerManager, address: DeviceAddress, brightness: Int): WledResult {
+        val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wledalarm:activate")
+        wakeLock.acquire(WLED_WAKE_TIMEOUT_MILLIS)
+        return try {
+            WledClient().turnOn(address, brightness)
+        } finally {
+            wakeLock.release()
+        }
     }
 
     private fun AutomationOutcome.description(): String = when (this) {

@@ -1,6 +1,6 @@
 # Alarm detection decision
 
-This is an experimental Samsung Clock integration. A physical Galaxy S24 (SM-S921B, Android 17, One UI build value 90000, Samsung Clock 12.6.06.2) delivered a ringing notification with category `alarm` and no full-screen intent. The original filter ignored it. The revised filter matches this sample. End-to-end activation still needs a device test.
+This is an experimental Samsung Clock integration. A physical Galaxy S24 (SM-S921B, Android 17, One UI build value 90000, Samsung Clock 12.6.06.2) delivered a ringing notification with category `alarm` and no full-screen intent. The original filter ignored it. The revised filter activated WLED in a screen-on test. In the first screen-off test, the app claimed the event, but a repost replaced the original execution result in diagnostics. The user confirmed that a subsequent screen-off alarm activated WLED after the wake lock and diagnostic update. Long idle periods and battery restrictions still need separate testing.
 
 ## Available signals
 
@@ -17,7 +17,7 @@ The listener only considers notifications from `com.sec.android.app.clockpackage
 
 For a candidate, the automation checks the persisted enabled flag and address, claims the notification key for two minutes, then sends one bounded HTTP request. Reposts of the same key during that window are suppressed, including a quick snooze. A later snooze or next day's recurrence can trigger again. The key and claim time survive process recreation. A failed request is still claimed; there is no delayed retry that might turn the lights on after the alarm. This limits duplicate actions but cannot establish a unique alarm identity across notification keys.
 
-The listener is system-bound and works without the UI open when Android delivers events. It uses no polling, exact alarm, wake lock or permanent foreground service. Android may disconnect a listener or delay a process under power restrictions. Samsung says [deep sleeping apps do not run in the background](https://www.samsung.com/uk/support/galaxy-battery/optimisation/). Force-stopping the app can prevent delivery until it is opened again. The app does not request a battery exemption automatically. Screen lock, Do Not Disturb, battery saver, reboot and recent-app removal are unverified.
+The listener is system-bound and works without the UI open when Android delivers events. It uses a partial wake lock only during a claimed WLED action, with an eight-second cap. Duplicate posts leave the first execution result intact. The result also records whether the device was interactive or idle at processing time. Android can delay or disconnect the listener under power restrictions. [Doze can suspend network access and ignore wake locks](https://developer.android.com/training/monitoring-device-state/doze-standby), and Samsung says [deep sleeping apps do not run in the background](https://www.samsung.com/uk/support/galaxy-battery/optimisation/). Force-stopping the app can prevent delivery until it is opened again.
 
 ## Privacy and permissions
 
