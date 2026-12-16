@@ -8,7 +8,7 @@ You need JDK 17 or newer and an Android SDK with API 36.
 
 - Debug build: `./gradlew assembleDebug`, then install `app/build/outputs/apk/debug/app-debug.apk`.
 - Smaller local install: `./gradlew assembleRelease -PlocalRelease=true`, then `adb install -r app/build/outputs/apk/release/app-release.apk`. This signs the optimized APK with this machine's debug key, so it can update a build installed with the same key.
-- Distribution: build without `localRelease` and sign the APK with a release key.
+- Releases: built, signed and published by GitHub Actions when a version tag is pushed. See [releasing.md](releasing.md).
 
 ## Tests
 

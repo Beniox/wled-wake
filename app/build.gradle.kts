@@ -19,13 +19,27 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        // The release key is only ever provided through the environment (see docs/releasing.md); nothing
+        // secret is stored in the repository. A missing password fails the build instead of signing wrongly.
+        providers.environmentVariable("RELEASE_KEYSTORE_FILE").orNull?.let { keystore ->
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            if (providers.gradleProperty("localRelease").orNull == "true") {
-                signingConfig = signingConfigs.getByName("debug")
+            signingConfig = when {
+                providers.gradleProperty("localRelease").orNull == "true" -> signingConfigs.getByName("debug")
+                else -> signingConfigs.findByName("release")
             }
         }
     }
