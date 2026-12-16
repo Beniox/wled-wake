@@ -28,6 +28,6 @@ data class AppSettings(
         val DEFAULT_ALARM_APPS = setOf(SAMSUNG_CLOCK_PACKAGE, GOOGLE_CLOCK_PACKAGE)
 
         /** Sunrise lengths offered to the user; 0 means off. WLED's sunrise effect supports at most 60 minutes. */
-        val SUNRISE_MINUTE_OPTIONS = listOf(0, 10, 15, 20, 30, 45, 60)
+        val SUNRISE_MINUTE_OPTIONS = listOf(0, 5, 10, 15, 20, 30, 45, 60)
     }
 }

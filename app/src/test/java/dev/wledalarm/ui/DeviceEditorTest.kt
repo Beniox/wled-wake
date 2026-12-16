@@ -95,4 +95,12 @@ class DeviceEditorTest {
         editor.setSunriseMinutes(30)
         assertEquals(30, storage.saved.sunriseMinutes)
     }
+
+    @Test fun offersAFiveMinuteSunrise() {
+        val storage = FakeStorage()
+
+        editor(storage).setSunriseMinutes(5)
+
+        assertEquals(5, storage.saved.sunriseMinutes)
+    }
 }
