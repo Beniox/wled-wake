@@ -7,6 +7,10 @@
 **Wake up to light, not just noise.** When your phone's alarm rings, WLED Wake turns on your WLED lights. If you like, they can also fade in like a sunrise before the alarm goes off.
 
 <p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.beniox.wledwake%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FBeniox%2Fwled-wake%22%2C%22author%22%3A%22Beniox%22%2C%22name%22%3A%22WLED%20Wake%22%7D"><img src="docs/images/badge-obtainium.png" alt="Get it on Obtainium" width="200" height="60"></a>
+</p>
+
+<p align="center">
   <img src="docs/images/main-screen-light.png" alt="Main screen: Alarm lights on, next alarm Thursday 06:30, sunrise 20 minutes before, two lights set up" width="280" height="622">
   &nbsp;&nbsp;
   <img src="docs/images/main-screen-dark.png" alt="The same screen in dark mode" width="280" height="622">
@@ -33,7 +37,7 @@ The app doesn't replace your alarm clock and never changes your alarms. It only 
 
 ## Getting started
 
-1. **Install the app.** There is no Play Store version yet. Install the APK; to build it yourself, see the [developer notes](docs/development.md).
+1. **Install the app.** Tap **Get it on Obtainium** at the top, so you also get updates automatically. Or download the APK from the [latest release](https://github.com/Beniox/wled-wake/releases/latest). There is no Play Store version yet.
 2. **Allow alarm detection.** Tap **Allow** and switch the app on. This lets it notice when your alarm rings. If the switch is greyed out, open App info for the app, tap ⋮ → **Allow restricted settings**, and try again.
 3. **Add a light.** Tap **Add light** and pick your light from the list. Tap the light to choose a preset and brightness, and use **Preview on light** to see how it will look.
 4. **Turn on Alarm lights.** Set **Sunrise** too if you want the lights to fade in.
