@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/images/icon.svg" alt="WLED Alarm Sync icon" width="96" height="96">
+  <img src="docs/images/icon.svg" alt="WLED Wake icon" width="96" height="96">
 </p>
 
-<h1 align="center">WLED Alarm Sync</h1>
+<h1 align="center">WLED Wake</h1>
 
-**Wake up to light, not just noise.** When your phone's alarm rings, WLED Alarm Sync turns on your WLED lights. If you like, they can also fade in like a sunrise before the alarm goes off.
+**Wake up to light, not just noise.** When your phone's alarm rings, WLED Wake turns on your WLED lights. If you like, they can also fade in like a sunrise before the alarm goes off.
 
 <p align="center">
   <img src="docs/images/main-screen-light.png" alt="Main screen: Alarm lights on, next alarm Thursday 06:30, sunrise 20 minutes before, two lights set up" width="280" height="622">
@@ -48,7 +48,7 @@ The app doesn't replace your alarm clock and never changes your alarms. It only 
 
 ## Disclaimer
 
-**Not affiliated with WLED.** WLED Alarm Sync is an independent project. It is not made, endorsed or supported by the [WLED project](https://github.com/wled/WLED) or its developers. "WLED" is used only to say which lights the app works with. Please don't report problems with this app to the WLED project.
+**Not affiliated with WLED.** WLED Wake is an independent project. It is not made, endorsed or supported by the [WLED project](https://github.com/wled/WLED) or its developers. "WLED" is used only to say which lights the app works with. Please don't report problems with this app to the WLED project.
 
 **Built with AI.** Much of this app's code and documentation was written with the help of an AI coding assistant, under the direction of the maintainer and tested on real devices. Like any software, it may contain mistakes. Please report anything that doesn't work as described.
 

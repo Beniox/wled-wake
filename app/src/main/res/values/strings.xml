@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">WLED Alarm Sync</string>
+    <string name="app_name">WLED Wake</string>
     <string name="listener_name">Alarm detection</string>
 
     <!-- Top bar and dialogs -->

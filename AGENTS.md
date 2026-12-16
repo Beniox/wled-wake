@@ -2,7 +2,7 @@
 
 ## 1. Project Overview
 
-**Working title:** WLED Alarm Sync
+**Working title:** WLED Wake
 
 A lightweight, native Android application that synchronizes existing phone alarms with WLED-compatible lighting devices.
 
