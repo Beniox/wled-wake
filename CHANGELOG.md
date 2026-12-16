@@ -3,7 +3,7 @@
 Notable changes for each release of WLED Wake. When a version is released, its section here becomes the
 release notes on GitHub; see [docs/releasing.md](docs/releasing.md).
 
-## [0.1.0] - Unreleased
+## [0.1.0]
 
 First public release.
 
