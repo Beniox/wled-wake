@@ -1,24 +1,29 @@
 package dev.wledalarm.alarm
 
+import dev.wledalarm.settings.AppSettings
+import dev.wledalarm.settings.GOOGLE_CLOCK_PACKAGE
+import dev.wledalarm.settings.SAMSUNG_CLOCK_PACKAGE
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class NextAlarmTest {
-    @Test
-    fun keepsAlarmCreatedBySamsungClock() {
-        val alarm = NextAlarm.fromSystem(1_000L, SamsungAlarmClassifier.SAMSUNG_CLOCK)
+    private val apps = AppSettings.DEFAULT_ALARM_APPS
 
-        assertEquals(NextAlarm(1_000L), alarm)
+    @Test
+    fun keepsAlarmCreatedByASelectedApp() {
+        assertEquals(NextAlarm(1_000L), NextAlarm.fromSystem(1_000L, SAMSUNG_CLOCK_PACKAGE, apps))
+        assertEquals(NextAlarm(1_000L), NextAlarm.fromSystem(1_000L, GOOGLE_CLOCK_PACKAGE, apps))
     }
 
     @Test
-    fun ignoresAlarmFromAnotherApp() {
-        assertNull(NextAlarm.fromSystem(1_000L, "com.google.android.deskclock"))
+    fun ignoresAlarmFromAnAppThatIsNotSelected() {
+        assertNull(NextAlarm.fromSystem(1_000L, "com.samsung.android.app.routines", apps))
+        assertNull(NextAlarm.fromSystem(1_000L, GOOGLE_CLOCK_PACKAGE, setOf(SAMSUNG_CLOCK_PACKAGE)))
     }
 
     @Test
     fun ignoresAlarmWithUnknownCreator() {
-        assertNull(NextAlarm.fromSystem(1_000L, null))
+        assertNull(NextAlarm.fromSystem(1_000L, null, apps))
     }
 }

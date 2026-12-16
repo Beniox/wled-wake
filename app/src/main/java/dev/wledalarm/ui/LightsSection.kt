@@ -14,6 +14,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -87,16 +91,19 @@ private fun LightRow(light: DeviceSettings, onClick: () -> Unit) {
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
-internal fun SetupSection(isAccessGranted: Boolean, actions: ScreenActions) {
+internal fun SetupSection(state: ScreenState, actions: ScreenActions) {
+    var isChoosingApps by rememberSaveable { mutableStateOf(false) }
     SectionTitle(stringResource(R.string.status_section))
     OutlinedCard(Modifier.fillMaxWidth()) {
         ListItem(
             headlineContent = { Text(stringResource(R.string.access_row)) },
-            trailingContent = { AccessState(isAccessGranted) },
+            trailingContent = { AccessState(state.permissionGranted) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.fillMaxWidth()
                 .clickable(onClickLabel = stringResource(R.string.manage_access), onClick = actions.onPermissionClick)
         )
+        HorizontalDivider()
+        AlarmAppsRow(state) { isChoosingApps = true }
         HorizontalDivider()
         ListItem(
             headlineContent = { Text(stringResource(R.string.battery_row)) },
@@ -106,6 +113,31 @@ internal fun SetupSection(isAccessGranted: Boolean, actions: ScreenActions) {
                 .clickable(onClickLabel = stringResource(R.string.open_app_settings), onClick = actions.onAppSettings)
         )
     }
+    if (isChoosingApps) {
+        AlarmAppsDialog(
+            installed = state.installedAlarmApps,
+            selected = state.settings.alarmApps,
+            onChange = actions.editor::setAlarmApps,
+            onDismiss = { isChoosingApps = false }
+        )
+    }
+}
+
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
+@Composable
+private fun AlarmAppsRow(state: ScreenState, onClick: () -> Unit) {
+    val names = selectedAlarmAppNames(state.installedAlarmApps, state.settings.alarmApps)
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.alarm_apps)) },
+        supportingContent = {
+            Text(
+                text = names ?: stringResource(R.string.alarm_apps_none),
+                color = if (names == null) MaterialTheme.colorScheme.error else Color.Unspecified
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.change), onClick = onClick)
+    )
 }
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")

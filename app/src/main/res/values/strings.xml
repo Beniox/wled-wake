@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WLED Alarm Sync</string>
-    <string name="listener_name">Samsung alarm detection</string>
+    <string name="listener_name">Alarm detection</string>
 
     <!-- Top bar and dialogs -->
     <string name="more_options">More options</string>
@@ -20,7 +20,7 @@
     <string name="sunrise_off">Off</string>
     <string name="sunrise_minutes">%1$d min before</string>
     <string name="sunrise_starts">Starts %1$s</string>
-    <string name="sunrise_no_alarm">Waiting for the next Samsung Clock alarm</string>
+    <string name="sunrise_no_alarm">Waiting for the next alarm</string>
     <string name="sunrise_needs_access">Needs alarm permission</string>
     <string name="sunrise_paused">Paused while Alarm lights is off</string>
     <string name="needs_access_first">Allow alarm detection first</string>
@@ -36,6 +36,9 @@
     <string name="access_row">Alarm detection</string>
     <string name="access_granted">✓ Allowed</string>
     <string name="access_missing">Not allowed</string>
+    <string name="alarm_apps">Alarm apps</string>
+    <string name="alarm_apps_none">None selected</string>
+    <string name="alarm_apps_empty">No clock apps found</string>
     <string name="battery_row">Battery</string>
     <string name="battery_hint">Set to Unrestricted so alarms aren\'t missed</string>
 
@@ -82,7 +85,7 @@
     <string name="failure_preset">The light didn\'t switch to the preset</string>
 
     <!-- Diagnostics -->
-    <string name="last_event">Last Samsung Clock notification</string>
+    <string name="last_event">Last alarm app notification</string>
     <string name="last_alarm">Last alarm</string>
     <string name="last_sunrise">Last sunrise</string>
     <string name="none_yet">None yet</string>

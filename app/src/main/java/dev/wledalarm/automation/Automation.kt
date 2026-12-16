@@ -1,8 +1,8 @@
 package dev.wledalarm.automation
 
 import dev.wledalarm.alarm.AlarmClassification
+import dev.wledalarm.alarm.AlarmClassifier
 import dev.wledalarm.alarm.AlarmSignal
-import dev.wledalarm.alarm.SamsungAlarmClassifier
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.DeviceSettings
 import dev.wledalarm.settings.LightOutcome
@@ -38,7 +38,7 @@ class Automation(private val port: AutomationPort) {
         val settings = port.settings()
         val targets = targetsFor(settings)
         return when {
-            SamsungAlarmClassifier.classify(signal) != AlarmClassification.RINGING_CANDIDATE ->
+            AlarmClassifier.classify(signal, settings.alarmApps) != AlarmClassification.RINGING_CANDIDATE ->
                 AutomationOutcome.Ignored
             !settings.isEnabled -> AutomationOutcome.Disabled
             targets.isEmpty() -> AutomationOutcome.InvalidAddress

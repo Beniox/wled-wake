@@ -20,6 +20,8 @@ import dev.wledalarm.alarm.NextAlarm
 import dev.wledalarm.alarm.NextAlarmReader
 import dev.wledalarm.alarm.SamsungAlarmListener
 import dev.wledalarm.alarm.SunriseScheduler
+import dev.wledalarm.platform.AlarmApp
+import dev.wledalarm.platform.AlarmAppCatalog
 import dev.wledalarm.platform.SystemSettings
 import dev.wledalarm.settings.DiagnosticLog
 import dev.wledalarm.settings.SettingsStore
@@ -42,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private var appearance by mutableStateOf(Appearance.SYSTEM)
     private var nextAlarm by mutableStateOf<NextAlarm?>(null)
     private var sunrise by mutableStateOf(SunriseState())
+    private var installedAlarmApps by mutableStateOf(emptyList<AlarmApp>())
     private val nextAlarmReader by lazy { NextAlarmReader(this) }
     private val sunriseScheduler by lazy { SunriseScheduler(this) }
     private val nextAlarmReceiver = object : BroadcastReceiver() {
@@ -90,7 +93,8 @@ class MainActivity : ComponentActivity() {
                     setup = wledSetup.state,
                     appearance = appearance,
                     nextAlarm = nextAlarm,
-                    sunrise = sunrise
+                    sunrise = sunrise,
+                    installedAlarmApps = installedAlarmApps
                 )
                 MainScreen(state, actions)
             }
@@ -129,11 +133,13 @@ class MainActivity : ComponentActivity() {
         val manager = getSystemService(NotificationManager::class.java)
         val listener = ComponentName(this, SamsungAlarmListener::class.java)
         permissionGranted = manager.isNotificationListenerAccessGranted(listener)
+        // Re-read on every resume, so a clock app installed meanwhile appears in the selection.
+        installedAlarmApps = AlarmAppCatalog(this).installed()
     }
 
     /** Re-reads the next alarm and re-plans the sunrise timer, so the screen shows what is really scheduled. */
     private fun refreshSchedule() {
-        nextAlarm = nextAlarmReader.read()
+        nextAlarm = nextAlarmReader.read(editor.settings.alarmApps)
         sunrise = SunriseState(plan = sunriseScheduler.update(), canScheduleExact = sunriseScheduler.canScheduleExact())
     }
 

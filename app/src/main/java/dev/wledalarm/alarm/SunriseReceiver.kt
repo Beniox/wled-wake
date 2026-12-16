@@ -62,7 +62,12 @@ class SunriseReceiver : BroadcastReceiver() {
         val store = SettingsStore(context)
         val settings = store.read()
         val now = System.currentTimeMillis()
-        val minutes = SunrisePlanner.minutesAtStart(settings, plannedAlarmAt, NextAlarmReader(context).read(), now)
+        val minutes = SunrisePlanner.minutesAtStart(
+            settings,
+            plannedAlarmAt,
+            NextAlarmReader(context).read(settings.alarmApps),
+            now
+        )
         if (minutes == null) {
             store.recordSunrise(record(RunStatus.SKIPPED))
             return

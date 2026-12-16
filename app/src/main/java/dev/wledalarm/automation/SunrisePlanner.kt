@@ -10,7 +10,7 @@ object SunrisePlanner {
     private const val MINUTE_MILLIS = 60_000L
 
     /**
-     * Plans the sunrise for the next Samsung alarm. A start time already in the past is not planned, so
+     * Plans the sunrise for the next alarm of a selected alarm app. A start time already in the past is not planned, so
      * enabling a sunrise shortly before an alarm, or a snooze, never starts the light unexpectedly.
      */
     fun plan(settings: AppSettings, alarm: NextAlarm?, nowMillis: Long): SunrisePlan? {

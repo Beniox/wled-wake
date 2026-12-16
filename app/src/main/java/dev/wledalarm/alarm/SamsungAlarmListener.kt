@@ -30,6 +30,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/**
+ * Watches the notifications of the alarm apps the user selected; everything else is dropped unread.
+ * The class keeps its original name because Android grants notification access to this exact component:
+ * renaming it would silently revoke the user's access.
+ */
 class SamsungAlarmListener : NotificationListenerService() {
     private companion object {
         const val WLED_WAKE_TIMEOUT_MILLIS = 8_000L
@@ -46,18 +51,18 @@ class SamsungAlarmListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + crashHandler)
     private val eventMutex = Mutex()
 
-    // Android may deliver NEXT_ALARM_CLOCK_CHANGED only to runtime receivers, so Samsung Clock activity
+    // Android may deliver NEXT_ALARM_CLOCK_CHANGED only to runtime receivers, so alarm app activity
     // seen here also re-plans the sunrise, e.g. after an alarm is dismissed. This only reads local state.
     override fun onListenerConnected() {
         SunriseScheduler(this).update()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (sbn.packageName == SamsungAlarmClassifier.SAMSUNG_CLOCK) SunriseScheduler(this).update()
+        if (isSelectedAlarmApp(sbn)) SunriseScheduler(this).update()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName != SamsungAlarmClassifier.SAMSUNG_CLOCK) return
+        if (!isSelectedAlarmApp(sbn)) return
         val notification = sbn.notification
         val signal = AlarmSignal(
             packageName = sbn.packageName,
@@ -77,7 +82,8 @@ class SamsungAlarmListener : NotificationListenerService() {
         val stamp = DateFormat.getDateTimeInstance().format(Date(signal.postedAtMillis))
         val category = signal.category ?: "none"
         val metadata = "category=$category fullScreen=${signal.hasFullScreenIntent} ongoing=${signal.isOngoing}"
-        store.recordEvent("$stamp $metadata channel=${signal.channelId} group=${signal.notificationGroup}")
+        val source = "app=${signal.packageName} channel=${signal.channelId} group=${signal.notificationGroup}"
+        store.recordEvent("$stamp $metadata $source")
         val power = getSystemService(PowerManager::class.java)
         val powerState = "interactive=${power.isInteractive} idle=${power.isDeviceIdleMode}"
         val port = object : AutomationPort {
@@ -91,6 +97,9 @@ class SamsungAlarmListener : NotificationListenerService() {
         val outcome = Automation(port).handle(signal, System.currentTimeMillis())
         outcome.toRunRecord(signal.postedAtMillis, powerState)?.let(store::recordAlarm)
     }
+
+    private fun isSelectedAlarmApp(sbn: StatusBarNotification): Boolean =
+        sbn.packageName in SettingsStore(applicationContext).read().alarmApps
 
     private suspend fun activateWled(power: PowerManager, targets: List<ActivationTarget>): List<DeviceActivation> {
         val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wledalarm:activate")

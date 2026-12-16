@@ -22,7 +22,9 @@ class SettingsStore(context: Context) : SettingsStorage {
         devices = readDevices(),
         isEnabled = preferences.getBoolean("enabled", false),
         sunriseMinutes = preferences.getInt("sunrise_minutes", 0)
-            .takeIf { it in AppSettings.SUNRISE_MINUTE_OPTIONS } ?: 0
+            .takeIf { it in AppSettings.SUNRISE_MINUTE_OPTIONS } ?: 0,
+        // getStringSet returns a set owned by SharedPreferences, so it is copied before use.
+        alarmApps = preferences.getStringSet("alarm_apps", null)?.toSet() ?: AppSettings.DEFAULT_ALARM_APPS
     )
 
     private fun readDevices(): List<DeviceSettings> {
@@ -43,6 +45,7 @@ class SettingsStore(context: Context) : SettingsStorage {
             .remove("preset_id")
             .putBoolean("enabled", settings.isEnabled)
             .putInt("sunrise_minutes", settings.sunriseMinutes)
+            .putStringSet("alarm_apps", settings.alarmApps)
             .apply()
     }
 

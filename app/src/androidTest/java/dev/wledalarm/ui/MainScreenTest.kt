@@ -1,5 +1,6 @@
 package dev.wledalarm.ui
 
+import android.view.KeyEvent
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
@@ -9,16 +10,18 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.wledalarm.R
+import dev.wledalarm.platform.AlarmApp
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.DeviceSettings
 import dev.wledalarm.settings.DiagnosticLog
+import dev.wledalarm.settings.SAMSUNG_CLOCK_PACKAGE
 import dev.wledalarm.settings.SettingsStorage
 import dev.wledalarm.wled.WledFailure
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +33,10 @@ class MainScreenTest {
     val compose = createComposeRule()
 
     private val bedroom = DeviceSettings(address = "192.168.1.40", name = "Bedroom")
+    private val installedApps = listOf(
+        AlarmApp(SAMSUNG_CLOCK_PACKAGE, "Samsung Clock"),
+        AlarmApp("com.example.alarm", "Other Alarm")
+    )
 
     private class FakeStorage(var saved: AppSettings) : SettingsStorage {
         override fun read(): AppSettings = saved
@@ -73,7 +80,8 @@ class MainScreenTest {
                         setup = setup,
                         appearance = Appearance.SYSTEM,
                         nextAlarm = null,
-                        sunrise = SunriseState()
+                        sunrise = SunriseState(),
+                        installedAlarmApps = installedApps
                     )
                     MainScreen(state, actions)
                 }
@@ -83,6 +91,28 @@ class MainScreenTest {
 
     private fun text(@StringRes id: Int): String =
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    @Test
+    fun alarmAppsCanBeChosenAndAMissingChoiceIsShown() {
+        val screen = Screen(AppSettings(listOf(bedroom)), hasAccess = true)
+        compose.onNodeWithText("Samsung Clock").assertIsDisplayed()
+
+        compose.onNodeWithText(text(R.string.alarm_apps)).performClick()
+        compose.onNodeWithText("Other Alarm").performClick()
+        compose.onNodeWithText("Samsung Clock", useUnmergedTree = true).performClick()
+        compose.onNodeWithText(text(R.string.done)).performClick()
+
+        assertTrue("com.example.alarm" in screen.storage.saved.alarmApps)
+        assertFalse(SAMSUNG_CLOCK_PACKAGE in screen.storage.saved.alarmApps)
+        compose.onNodeWithText("Other Alarm").assertIsDisplayed()
+    }
+
+    @Test
+    fun noSelectedAlarmAppIsFlagged() {
+        Screen(AppSettings(listOf(bedroom), alarmApps = emptySet()), hasAccess = true)
+
+        compose.onNodeWithText(text(R.string.alarm_apps_none)).assertIsDisplayed()
+    }
 
     @Test
     fun firstLaunchAsksForAccessAndALight() {
@@ -182,10 +212,13 @@ class MainScreenTest {
         compose.onNodeWithText("Bedroom").performClick()
         compose.onNodeWithText(text(R.string.preset)).performClick()
         compose.onNodeWithText(text(R.string.keep_current_preset), useUnmergedTree = true).performClick()
-        Espresso.pressBack()
+        compose.waitForIdle()
+        // Sent to the focused window, which is the sheet's own window; Espresso.pressBack may wait on the
+        // activity window instead and time out.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
 
-        assertEquals(null, screen.storage.saved.devices.single().presetId)
         compose.onNodeWithText(text(R.string.done)).assertDoesNotExist()
+        assertEquals(null, screen.storage.saved.devices.single().presetId)
     }
 }

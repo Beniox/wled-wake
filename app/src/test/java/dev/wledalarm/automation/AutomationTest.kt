@@ -1,12 +1,12 @@
 package dev.wledalarm.automation
 
 import dev.wledalarm.alarm.AlarmSignal
-import dev.wledalarm.alarm.SamsungAlarmClassifier
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.DeviceSettings
 import dev.wledalarm.settings.LightOutcome
 import dev.wledalarm.settings.RunRecord
 import dev.wledalarm.settings.RunStatus
+import dev.wledalarm.settings.SAMSUNG_CLOCK_PACKAGE
 import dev.wledalarm.wled.DeviceAddress
 import dev.wledalarm.wled.WledFailure
 import dev.wledalarm.wled.WledResult
@@ -19,7 +19,7 @@ import org.junit.Test
 class AutomationTest {
     private val first = address("192.168.1.5")
     private val second = address("192.168.1.6")
-    private val signal = AlarmSignal(SamsungAlarmClassifier.SAMSUNG_CLOCK, "alarm-1", "alarm", true, true, 1_000)
+    private val signal = AlarmSignal(SAMSUNG_CLOCK_PACKAGE, "alarm-1", "alarm", true, true, 1_000)
 
     private class FakePort : AutomationPort {
         var current = AppSettings(listOf(DeviceSettings("192.168.1.5")), true)
@@ -46,6 +46,12 @@ class AutomationTest {
         assertEquals(expected, automation.handle(signal, 1_000))
         assertEquals(AutomationOutcome.Duplicate, automation.handle(signal, 1_001))
         assertEquals(1, port.calls)
+    }
+
+    @Test fun alarmFromAnUnselectedAppIsIgnored() = runBlocking {
+        val port = FakePort().apply { current = current.copy(alarmApps = setOf("com.example.alarm")) }
+        assertEquals(AutomationOutcome.Ignored, Automation(port).handle(signal, 1_000))
+        assertEquals(0, port.calls)
     }
 
     @Test fun disabledSyncDoesNotClaimOrSend() = runBlocking {

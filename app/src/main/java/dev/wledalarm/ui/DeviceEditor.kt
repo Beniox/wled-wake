@@ -78,6 +78,10 @@ internal class DeviceEditor(
         save(settings.copy(isEnabled = enabled))
     }
 
+    fun setAlarmApps(packageNames: Set<String>) {
+        save(settings.copy(alarmApps = packageNames))
+    }
+
     fun setSunriseMinutes(minutes: Int) {
         if (minutes in AppSettings.SUNRISE_MINUTE_OPTIONS) save(settings.copy(sunriseMinutes = minutes))
     }

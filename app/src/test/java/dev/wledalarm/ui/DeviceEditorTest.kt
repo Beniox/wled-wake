@@ -73,6 +73,18 @@ class DeviceEditorTest {
         assertEquals("WLED-1234", storage.saved.devices.single().name)
     }
 
+    @Test fun newSettingsListenToSamsungAndGoogleClock() {
+        assertEquals(AppSettings.DEFAULT_ALARM_APPS, FakeStorage().saved.alarmApps)
+    }
+
+    @Test fun savesTheSelectedAlarmApps() {
+        val storage = FakeStorage()
+
+        editor(storage).setAlarmApps(setOf("com.example.alarm"))
+
+        assertEquals(setOf("com.example.alarm"), storage.saved.alarmApps)
+    }
+
     @Test fun ignoresSunriseLengthsThatAreNotOffered() {
         val storage = FakeStorage()
         val editor = editor(storage)

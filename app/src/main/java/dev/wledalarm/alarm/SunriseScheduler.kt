@@ -24,7 +24,8 @@ class SunriseScheduler(context: Context) {
     /** Schedules or cancels the sunrise timer and returns the plan that is now active, if any. */
     fun update(): SunrisePlan? {
         val now = System.currentTimeMillis()
-        val plan = SunrisePlanner.plan(SettingsStore(context).read(), NextAlarmReader(context).read(), now)
+        val settings = SettingsStore(context).read()
+        val plan = SunrisePlanner.plan(settings, NextAlarmReader(context).read(settings.alarmApps), now)
             ?.takeIf { canScheduleExact() }
         if (plan == null) {
             alarmManager.cancel(startIntent(alarmAtMillis = 0))

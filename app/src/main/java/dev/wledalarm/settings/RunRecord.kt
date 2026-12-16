@@ -39,7 +39,7 @@ data class RunRecord(
 
 /** Last outcomes, kept locally for the Diagnostics dialog. */
 data class DiagnosticLog(
-    /** Technical metadata of the last Samsung Clock notification (category, flags), never its text. */
+    /** Technical metadata of the last notification from a selected alarm app (category, flags), never its text. */
     val lastEvent: String = "",
     val lastAlarm: RunRecord? = null,
     val lastSunrise: RunRecord? = null

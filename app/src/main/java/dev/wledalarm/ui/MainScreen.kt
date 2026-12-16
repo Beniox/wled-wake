@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import dev.wledalarm.R
 import dev.wledalarm.alarm.NextAlarm
 import dev.wledalarm.automation.SunrisePlan
+import dev.wledalarm.platform.AlarmApp
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.DeviceSettings
 import dev.wledalarm.settings.DiagnosticLog
@@ -65,7 +66,9 @@ internal data class ScreenState(
     val setup: WledSetupState,
     val appearance: Appearance,
     val nextAlarm: NextAlarm?,
-    val sunrise: SunriseState
+    val sunrise: SunriseState,
+    /** Installed clock apps offered in the alarm app selection. */
+    val installedAlarmApps: List<AlarmApp> = emptyList()
 ) {
     val device: DeviceSettings get() = settings.devices[selectedDevice]
     val progress: SetupProgress get() = SetupProgress.of(settings, permissionGranted)
@@ -118,7 +121,7 @@ internal fun MainScreen(state: ScreenState, actions: ScreenActions) {
                 },
                 onAdd = { sheet = OpenSheet.ADD_LIGHT }
             )
-            SetupSection(state.permissionGranted, actions)
+            SetupSection(state, actions)
             Spacer(Modifier.height(8.dp))
         }
     }
