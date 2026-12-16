@@ -42,6 +42,14 @@ The app doesn't replace your alarm clock and never changes your alarms. It only 
 - The lights stay on after you dismiss the alarm.
 - If the phone's battery saver force-closes the app, it can miss an alarm. The *Unrestricted* setting above helps.
 
+## Disclaimer
+
+**Not affiliated with WLED.** WLED Alarm Sync is an independent project. It is not made, endorsed or supported by the [WLED project](https://github.com/wled/WLED) or its developers. "WLED" is used only to say which lights the app works with. Please don't report problems with this app to the WLED project.
+
+**Built with AI.** Much of this app's code and documentation was written with the help of an AI coding assistant (Claude by Anthropic), under the direction of the maintainer and tested on real devices. Like any software, it may contain mistakes. Please report anything that doesn't work as described.
+
+**No warranty.** Use the app at your own risk. Don't rely on it as your only way to wake up: your phone's alarm keeps ringing as usual, and the lights are an extra.
+
 ## More
 
 - [Developer notes](docs/development.md): building, tests, permissions, privacy details and known limitations

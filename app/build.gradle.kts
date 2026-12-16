@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.wledalarm"
+    namespace = "io.github.beniox.wledalarm"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.wledalarm"
+        applicationId = "io.github.beniox.wledalarm"
         minSdk = 28
         targetSdk = 35
         versionCode = 1
