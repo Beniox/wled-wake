@@ -16,9 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import io.github.beniox.wledwake.alarm.AlarmNotificationListener
 import io.github.beniox.wledwake.alarm.NextAlarm
 import io.github.beniox.wledwake.alarm.NextAlarmReader
-import io.github.beniox.wledwake.alarm.SamsungAlarmListener
 import io.github.beniox.wledwake.alarm.SunriseScheduler
 import io.github.beniox.wledwake.platform.AlarmApp
 import io.github.beniox.wledwake.platform.AlarmAppCatalog
@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
         refreshDiagnostics()
         refreshSchedule()
         val manager = getSystemService(NotificationManager::class.java)
-        val listener = ComponentName(this, SamsungAlarmListener::class.java)
+        val listener = ComponentName(this, AlarmNotificationListener::class.java)
         permissionGranted = manager.isNotificationListenerAccessGranted(listener)
         // Re-read on every resume, so a clock app installed meanwhile appears in the selection.
         installedAlarmApps = AlarmAppCatalog(this).installed()

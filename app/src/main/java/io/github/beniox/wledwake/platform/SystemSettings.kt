@@ -10,11 +10,11 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
-import io.github.beniox.wledwake.alarm.SamsungAlarmListener
+import io.github.beniox.wledwake.alarm.AlarmNotificationListener
 
 /** Opens the Android settings screens this app needs the user to visit. */
 class SystemSettings(private val activity: Activity) {
-    private val listener get() = ComponentName(activity, SamsungAlarmListener::class.java).flattenToString()
+    private val listener get() = ComponentName(activity, AlarmNotificationListener::class.java).flattenToString()
 
     /**
      * Opens this app's own notification access switch (Android 11+). Older versions, and devices without

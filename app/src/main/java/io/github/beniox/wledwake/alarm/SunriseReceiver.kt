@@ -73,7 +73,7 @@ class SunriseReceiver : BroadcastReceiver() {
             return
         }
         val power = context.getSystemService(PowerManager::class.java)
-        val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wledalarm:sunrise")
+        val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wledwake:sunrise")
         wakeLock.acquire(WORK_TIMEOUT_MILLIS)
         try {
             store.recordSunrise(record(RunStatus.SENT, startAll(settings, minutes), detail = "$minutes min"))
@@ -99,7 +99,7 @@ class SunriseReceiver : BroadcastReceiver() {
         const val ACTION_START = "io.github.beniox.wledwake.action.START_SUNRISE"
         const val EXTRA_ALARM_AT = "io.github.beniox.wledwake.extra.ALARM_AT"
         private const val WORK_TIMEOUT_MILLIS = 8_000L
-        private const val LOG_TAG = "WledAlarmSunrise"
+        private const val LOG_TAG = "WledWakeSunrise"
         private val RESCHEDULE_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,

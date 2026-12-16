@@ -18,7 +18,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/WledAlarmTheme"
+        android:theme="@style/WledWakeTheme"
         android:usesCleartextTraffic="true">
         <activity android:name=".ui.MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -27,7 +27,7 @@
             </intent-filter>
         </activity>
         <service
-            android:name=".alarm.SamsungAlarmListener"
+            android:name=".alarm.AlarmNotificationListener"
             android:exported="false"
             android:label="@string/listener_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

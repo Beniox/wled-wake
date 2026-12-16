@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "WledAlarmSync"
+rootProject.name = "WledWake"
 include(":app")

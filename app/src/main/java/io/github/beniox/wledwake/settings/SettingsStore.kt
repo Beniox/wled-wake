@@ -32,7 +32,7 @@ class SettingsStore(context: Context) : SettingsStorage {
         return try {
             DeviceSettingsJson.read(saved).ifEmpty { listOf(DeviceSettings()) }
         } catch (_: JSONException) {
-            Log.w("WledAlarmSettings", "Saved controller list could not be read")
+            Log.w("WledWakeSettings", "Saved controller list could not be read")
             listOf(DeviceSettings())
         }
     }

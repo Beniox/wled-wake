@@ -54,7 +54,7 @@ class WledDiscovery(context: Context) {
                 trySend(service)
             }
         }
-        val multicast = if (hasModernNsd) null else wifi?.createMulticastLock("wledalarm:discovery")
+        val multicast = if (hasModernNsd) null else wifi?.createMulticastLock("wledwake:discovery")
         multicast?.acquire()
         try {
             nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)

@@ -32,13 +32,13 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Watches the notifications of the alarm apps the user selected; everything else is dropped unread.
- * The class keeps its original name because Android grants notification access to this exact component:
- * renaming it would silently revoke the user's access.
+ * Android grants notification access to this exact component, so renaming or moving the class
+ * revokes the user's access.
  */
-class SamsungAlarmListener : NotificationListenerService() {
+class AlarmNotificationListener : NotificationListenerService() {
     private companion object {
         const val WLED_WAKE_TIMEOUT_MILLIS = 8_000L
-        const val LOG_TAG = "WledAlarmListener"
+        const val LOG_TAG = "WledWakeListener"
     }
 
     // An unexpected error must not crash the listener process; it is recorded so Diagnostics can show it.
@@ -102,7 +102,7 @@ class SamsungAlarmListener : NotificationListenerService() {
         sbn.packageName in SettingsStore(applicationContext).read().alarmApps
 
     private suspend fun activateWled(power: PowerManager, targets: List<ActivationTarget>): List<DeviceActivation> {
-        val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wledalarm:activate")
+        val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wledwake:activate")
         wakeLock.acquire(WLED_WAKE_TIMEOUT_MILLIS)
         return try {
             coroutineScope { targets.map { target -> async { sendCommand(target) } }.awaitAll() }
