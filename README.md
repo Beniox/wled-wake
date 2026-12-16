@@ -50,6 +50,10 @@ The app doesn't replace your alarm clock and never changes your alarms. It only 
 
 **No warranty.** Use the app at your own risk. Don't rely on it as your only way to wake up: your phone's alarm keeps ringing as usual, and the lights are an extra.
 
+## License
+
+Released under the [MIT License](LICENSE).
+
 ## More
 
 - [Developer notes](docs/development.md): building, tests, permissions, privacy details and known limitations
