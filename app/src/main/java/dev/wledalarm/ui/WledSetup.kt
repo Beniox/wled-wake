@@ -1,6 +1,7 @@
 package dev.wledalarm.ui
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +11,7 @@ import dev.wledalarm.wled.DeviceAddress
 import dev.wledalarm.wled.DiscoveredWled
 import dev.wledalarm.wled.WledClient
 import dev.wledalarm.wled.WledDiscovery
+import dev.wledalarm.wled.WledFailure
 import dev.wledalarm.wled.WledPreset
 import dev.wledalarm.wled.WledResult
 import java.io.IOException
@@ -23,12 +25,12 @@ internal sealed interface RequestStatus {
     data object Idle : RequestStatus
     data object Running : RequestStatus
     data object Succeeded : RequestStatus
-    data class Failed(val reason: String) : RequestStatus
+    data class Failed(val failure: WledFailure) : RequestStatus
 }
 
 private fun WledResult.toStatus(): RequestStatus = when (this) {
     WledResult.Success -> RequestStatus.Succeeded
-    is WledResult.Failure -> RequestStatus.Failed(reason)
+    is WledResult.Failure -> RequestStatus.Failed(kind)
 }
 
 internal data class WledSetupState(
@@ -36,10 +38,10 @@ internal data class WledSetupState(
     val preview: RequestStatus = RequestStatus.Idle,
     val isDiscovering: Boolean = false,
     val devices: List<DiscoveredWled>? = null,
-    val discoveryError: String? = null,
+    val isDiscoveryFailed: Boolean = false,
     val isLoadingPresets: Boolean = false,
     val presets: List<WledPreset>? = null,
-    val presetError: String? = null
+    val presetError: WledFailure? = null
 )
 
 /** Holds the transient, non-persisted results of talking to the light that is currently being edited. */
@@ -120,21 +122,22 @@ internal class WledSetup(
             if (!isCurrent(address)) return@launch
             state = when (result) {
                 WledResult.Success -> state.copy(presets = presets)
-                is WledResult.Failure -> state.copy(presetError = result.reason)
+                is WledResult.Failure -> state.copy(presetError = result.kind)
             }
         }
     }
 
     fun discover() {
         discoveryJob?.cancel()
-        state = state.copy(isDiscovering = true, devices = emptyList(), discoveryError = null)
+        state = state.copy(isDiscovering = true, devices = emptyList(), isDiscoveryFailed = false)
         discoveryJob = scope.launch {
             try {
                 WledDiscovery(context).find { device ->
                     state = state.copy(devices = state.devices.orEmpty() + device)
                 }
             } catch (error: IOException) {
-                state = state.copy(discoveryError = error.message ?: error.javaClass.simpleName)
+                Log.w("WledDiscovery", "Discovery failed", error)
+                state = state.copy(isDiscoveryFailed = true)
             } finally {
                 state = state.copy(isDiscovering = false)
             }

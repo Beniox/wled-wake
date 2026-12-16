@@ -5,14 +5,17 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
+import android.util.Log
 import dev.wledalarm.automation.SunrisePlanner
+import dev.wledalarm.automation.toOutcome
 import dev.wledalarm.settings.AppSettings
+import dev.wledalarm.settings.LightOutcome
+import dev.wledalarm.settings.RunRecord
+import dev.wledalarm.settings.RunStatus
 import dev.wledalarm.settings.SettingsStore
 import dev.wledalarm.wled.DeviceAddress
 import dev.wledalarm.wled.WledClient
-import dev.wledalarm.wled.WledResult
-import java.text.DateFormat
-import java.util.Date
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,11 +41,16 @@ class SunriseReceiver : BroadcastReceiver() {
     private fun start(context: Context, plannedAlarmAt: Long) {
         val pending = goAsync()
         val appContext = context.applicationContext
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        // Records unexpected errors instead of crashing the process. Cancellation never reaches this handler.
+        val crashHandler = CoroutineExceptionHandler { _, error ->
+            Log.e(LOG_TAG, "Sunrise failed", error)
+            SettingsStore(appContext).recordSunrise(record(RunStatus.CRASHED, detail = error.javaClass.simpleName))
+        }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO + crashHandler).launch {
             try {
                 // Stay inside the broadcast time limit; WLED needs one short request per light.
                 withTimeoutOrNull(WORK_TIMEOUT_MILLIS) { runSunrise(appContext, plannedAlarmAt) }
-                    ?: SettingsStore(appContext).recordSunrise("${stamp()} Sunrise timed out")
+                    ?: SettingsStore(appContext).recordSunrise(record(RunStatus.TIMED_OUT))
             } finally {
                 SunriseScheduler(appContext).update()
                 pending.finish()
@@ -56,45 +64,37 @@ class SunriseReceiver : BroadcastReceiver() {
         val now = System.currentTimeMillis()
         val minutes = SunrisePlanner.minutesAtStart(settings, plannedAlarmAt, NextAlarmReader(context).read(), now)
         if (minutes == null) {
-            store.recordSunrise("${stamp()} Sunrise skipped: alarm changed or sync off")
+            store.recordSunrise(record(RunStatus.SKIPPED))
             return
         }
         val power = context.getSystemService(PowerManager::class.java)
         val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wledalarm:sunrise")
         wakeLock.acquire(WORK_TIMEOUT_MILLIS)
         try {
-            store.recordSunrise("${stamp()} Sunrise $minutes min: ${startAll(settings, minutes)}")
+            store.recordSunrise(record(RunStatus.SENT, startAll(settings, minutes), detail = "$minutes min"))
         } finally {
             wakeLock.release()
         }
     }
 
-    private suspend fun startAll(settings: AppSettings, minutes: Int): String = coroutineScope {
+    private suspend fun startAll(settings: AppSettings, minutes: Int): List<LightOutcome> = coroutineScope {
         settings.devices
-            .mapIndexedNotNull { index, device ->
-                DeviceAddress.parse(
-                    device.address
-                )?.let { Triple(index, it, device) }
-            }
-            .distinctBy { it.second }
-            .map { (index, address, device) ->
-                async { index to WledClient().startSunrise(address, device.brightness, minutes) }
+            .mapNotNull { device -> DeviceAddress.parse(device.address)?.let { it to device } }
+            .distinctBy { (address, _) -> address }
+            .map { (address, device) ->
+                async { address.toOutcome(WledClient().startSunrise(address, device.brightness, minutes)) }
             }
             .awaitAll()
-            .joinToString("; ") { (index, result) -> "Light ${index + 1}: ${result.describe()}" }
     }
 
-    private fun WledResult.describe(): String = when (this) {
-        WledResult.Success -> "started"
-        is WledResult.Failure -> "failed ($reason)"
-    }
-
-    private fun stamp(): String = DateFormat.getDateTimeInstance().format(Date())
+    private fun record(status: RunStatus, lights: List<LightOutcome> = emptyList(), detail: String = "") =
+        RunRecord(System.currentTimeMillis(), status, lights, detail)
 
     companion object {
         const val ACTION_START = "dev.wledalarm.action.START_SUNRISE"
         const val EXTRA_ALARM_AT = "dev.wledalarm.extra.ALARM_AT"
         private const val WORK_TIMEOUT_MILLIS = 8_000L
+        private const val LOG_TAG = "WledAlarmSunrise"
         private val RESCHEDULE_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,

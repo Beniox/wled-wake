@@ -17,4 +17,12 @@ class DeviceSettingsJsonTest {
 
         assertEquals(listOf(DeviceSettings("lamp.local")), devices)
     }
+
+    @Test fun shortensOverlongStoredNames() {
+        val long = "n".repeat(200)
+        val devices = DeviceSettingsJson.read("""[{"address":"lamp.local","name":"$long","preset_name":"$long"}]""")
+
+        assertEquals(64, devices.single().name.length)
+        assertEquals(64, devices.single().presetName.length)
+    }
 }

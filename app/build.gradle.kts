@@ -49,4 +49,9 @@ dependencies {
     testImplementation(libs.json)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
+    // Espresso before 3.7.0 reflects on InputManager.getInstance, which current Android versions removed.
+    androidTestImplementation(libs.espresso.core)
+    androidTestImplementation(libs.test.runner)
+    // Declares the empty activity that Compose UI tests render into; debug builds only.
+    debugImplementation(libs.compose.ui.test.manifest)
 }

@@ -25,6 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +36,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +55,7 @@ import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.DeviceSettings
 import dev.wledalarm.settings.DiagnosticLog
 import dev.wledalarm.wled.DeviceAddress
+import kotlinx.coroutines.launch
 
 internal data class ScreenState(
     val settings: AppSettings,
@@ -70,7 +77,7 @@ internal data class ScreenActions(
     val editor: DeviceEditor,
     val onPermissionClick: () -> Unit,
     val onExactAlarmClick: () -> Unit,
-    val onTestClick: () -> Unit,
+    val onCheckConnection: () -> Unit,
     val onCheckDevice: () -> Unit,
     val onDiscover: () -> Unit,
     val onStopDiscovery: () -> Unit,
@@ -86,10 +93,13 @@ private enum class OpenSheet { NONE, ADD_LIGHT, EDIT_LIGHT }
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
 internal fun MainScreen(state: ScreenState, actions: ScreenActions) {
-    var sheet by remember { mutableStateOf(OpenSheet.NONE) }
+    // Saveable, so an open sheet survives rotation; MainActivity restores which light was being edited.
+    var sheet by rememberSaveable { mutableStateOf(OpenSheet.NONE) }
+    val snackbar = remember { SnackbarHostState() }
+    val explainSwitch = rememberSwitchExplanation(state, snackbar, actions) { sheet = OpenSheet.ADD_LIGHT }
     val unnamed = state.settings.devices.filter { it.name.isBlank() }.mapNotNull { DeviceAddress.parse(it.address) }
     LaunchedEffect(unnamed) { if (unnamed.isNotEmpty()) actions.onResolveNames(unnamed) }
-    Scaffold(topBar = { TopBar(state, actions) }) { padding ->
+    Scaffold(topBar = { TopBar(state, actions) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -99,7 +109,7 @@ internal fun MainScreen(state: ScreenState, actions: ScreenActions) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (!state.permissionGranted) AccessWarning(actions.onPermissionClick)
-            AlarmSwitchCard(state, actions)
+            AlarmSwitchCard(state, actions, explainSwitch)
             LightsSection(
                 state = state,
                 onEdit = { index ->
@@ -193,9 +203,9 @@ private fun AccessWarning(onAllow: () -> Unit) {
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
-private fun AlarmSwitchCard(state: ScreenState, actions: ScreenActions) {
+private fun AlarmSwitchCard(state: ScreenState, actions: ScreenActions, onBlocked: () -> Unit) {
     val isOn = state.settings.isEnabled
-    val isActive = state.progress.status(isOn) == SyncStatus.ACTIVE
+    val isActive = isOn && state.progress.isComplete
     val colors = if (isActive) {
         CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -206,7 +216,9 @@ private fun AlarmSwitchCard(state: ScreenState, actions: ScreenActions) {
     }
     val canToggle = isOn || state.progress.isComplete
     Card(modifier = Modifier.fillMaxWidth(), colors = colors) {
-        AlarmSwitchRow(state, canToggle, actions.editor::setAlarmEnabled)
+        AlarmSwitchRow(state, canToggle) { enabled ->
+            if (canToggle) actions.editor.setAlarmEnabled(enabled) else onBlocked()
+        }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SunriseRow(state, actions)
     }
@@ -220,7 +232,8 @@ private fun AlarmSwitchRow(state: ScreenState, canToggle: Boolean, onToggle: (Bo
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 80.dp)
-            .toggleable(value = isOn, enabled = canToggle, role = Role.Switch, onValueChange = onToggle)
+            // Always tappable: when it cannot be switched on yet, tapping explains what is missing.
+            .toggleable(value = isOn, role = Role.Switch, onValueChange = onToggle)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -234,6 +247,28 @@ private fun AlarmSwitchRow(state: ScreenState, canToggle: Boolean, onToggle: (Bo
             }
         }
         Switch(checked = isOn, onCheckedChange = null, enabled = canToggle)
+    }
+}
+
+/** Returns an action that tells the user what is missing before Alarm lights can be switched on. */
+@Composable
+private fun rememberSwitchExplanation(
+    state: ScreenState,
+    snackbar: SnackbarHostState,
+    actions: ScreenActions,
+    onAddLight: () -> Unit
+): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val needsAccess = stringResource(R.string.needs_access_first) to stringResource(R.string.access_allow)
+    val needsLight = stringResource(R.string.needs_light_first) to stringResource(R.string.add_light)
+    return {
+        val (text, label) = if (state.permissionGranted) needsLight else needsAccess
+        val onAction = if (state.permissionGranted) onAddLight else actions.onPermissionClick
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(text, label, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) onAction()
+        }
     }
 }
 

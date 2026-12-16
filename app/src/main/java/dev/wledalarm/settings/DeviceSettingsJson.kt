@@ -1,6 +1,7 @@
 package dev.wledalarm.settings
 
 import dev.wledalarm.wled.WledPreset
+import dev.wledalarm.wled.toDeviceLabel
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -16,8 +17,8 @@ internal object DeviceSettingsJson {
                         DEFAULT_BRIGHTNESS
                     ).coerceIn(MIN_BRIGHTNESS, MAX_BRIGHTNESS),
                     presetId = entry.optInt("preset_id").takeIf { it in WledPreset.ID_RANGE },
-                    name = entry.optString("name").trim(),
-                    presetName = entry.optString("preset_name").trim()
+                    name = entry.optString("name").toDeviceLabel(),
+                    presetName = entry.optString("preset_name").toDeviceLabel()
                 )
             }
         }

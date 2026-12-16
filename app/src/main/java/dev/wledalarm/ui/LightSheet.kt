@@ -1,5 +1,6 @@
 package dev.wledalarm.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.wledalarm.R
 import dev.wledalarm.settings.DeviceSettings
+import dev.wledalarm.wled.WledFailure
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
@@ -57,8 +59,13 @@ internal fun LightSheet(state: ScreenState, actions: ScreenActions, onDismiss: (
     val presetName = state.setup.presets?.firstOrNull { it.id == presetId }?.name?.trim()
         ?: device.presetName.takeIf { device.presetId == presetId }.orEmpty()
     val draft = device.copy(presetId = presetId, presetName = presetName, brightness = brightness)
+    // Changes are kept however the sheet closes (Done, swipe, back or tapping outside), like a settings screen.
+    val saveAndClose = {
+        if (draft != device) actions.editor.update(draft)
+        onDismiss()
+    }
     LaunchedEffect(device.address) { actions.onCheckDevice() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(true)) {
+    ModalBottomSheet(onDismissRequest = saveAndClose, sheetState = rememberModalBottomSheetState(true)) {
         Column(Modifier.padding(horizontal = 24.dp)) {
             LightHeader(state, actions, onDismiss)
             Column(
@@ -73,13 +80,7 @@ internal fun LightSheet(state: ScreenState, actions: ScreenActions, onDismiss: (
             LightSheetFooter(
                 status = state.setup.preview,
                 onPreview = { actions.onPreview(draft) },
-                onSave = {
-                    val current = actions.editor.device
-                    actions.editor.update(
-                        current.copy(presetId = presetId, presetName = presetName, brightness = brightness)
-                    )
-                    onDismiss()
-                }
+                onDone = saveAndClose
             )
         }
     }
@@ -92,11 +93,18 @@ private fun LightHeader(state: ScreenState, actions: ScreenActions, onDismiss: (
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(device.displayName(), style = MaterialTheme.typography.titleLarge)
+            if (device.name.isNotBlank()) {
+                Text(
+                    text = device.address,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             ConnectionState(state.setup.connection)
         }
         LightOptions(
             device,
-            onConnection = actions.onTestClick,
+            onConnection = actions.onCheckConnection,
             onRemove = {
                 onDismiss()
                 actions.editor.remove()
@@ -112,7 +120,7 @@ private fun ConnectionState(status: RequestStatus) {
     val (dot, label) = when (status) {
         RequestStatus.Idle, RequestStatus.Running -> colors.outline to stringResource(R.string.connection_checking)
         RequestStatus.Succeeded -> colors.primary to stringResource(R.string.connection_online)
-        is RequestStatus.Failed -> colors.error to stringResource(R.string.connection_offline)
+        is RequestStatus.Failed -> colors.error to stringResource(status.failure.connectionLabel())
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -124,14 +132,21 @@ private fun ConnectionState(status: RequestStatus) {
     }
 }
 
+/** Network failures read as "Offline"; anything else needs its own explanation. */
+@StringRes
+private fun WledFailure.connectionLabel(): Int = when (this) {
+    WledFailure.UNREACHABLE, WledFailure.TIMEOUT -> R.string.connection_offline
+    else -> messageRes()
+}
+
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
 @Composable
-private fun LightSheetFooter(status: RequestStatus, onPreview: () -> Unit, onSave: () -> Unit) {
+private fun LightSheetFooter(status: RequestStatus, onPreview: () -> Unit, onDone: () -> Unit) {
     val message = when (status) {
         RequestStatus.Idle -> null
         RequestStatus.Running -> stringResource(R.string.test_light_running)
         RequestStatus.Succeeded -> stringResource(R.string.test_light_success)
-        is RequestStatus.Failed -> stringResource(R.string.test_light_failed, status.reason)
+        is RequestStatus.Failed -> stringResource(status.failure.messageRes())
     }
     Column(Modifier.padding(top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (message != null) {
@@ -151,7 +166,7 @@ private fun LightSheetFooter(status: RequestStatus, onPreview: () -> Unit, onSav
             ) {
                 Text(stringResource(R.string.test_light))
             }
-            Button(onClick = onSave) { Text(stringResource(R.string.save)) }
+            Button(onClick = onDone) { Text(stringResource(R.string.done)) }
         }
     }
 }
@@ -213,8 +228,9 @@ private fun LightOptions(device: DeviceSettings, onConnection: () -> Unit, onRem
 @Composable
 internal fun SettingRow(label: String, onClick: (() -> Unit)?, value: @Composable RowScope.() -> Unit) {
     val base = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    val clickLabel = stringResource(R.string.change)
     Row(
-        modifier = if (onClick == null) base else base.clickable(onClick = onClick),
+        modifier = if (onClick == null) base else base.clickable(onClickLabel = clickLabel, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

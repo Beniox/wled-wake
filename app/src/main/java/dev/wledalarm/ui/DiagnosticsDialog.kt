@@ -29,8 +29,11 @@ internal fun DiagnosticsDialog(state: ScreenState, actions: ScreenActions, onDis
             ) {
                 DiagnosticEntry(stringResource(R.string.access_row), access)
                 DiagnosticEntry(stringResource(R.string.last_event), state.diagnostics.lastEvent.ifBlank { empty })
-                DiagnosticEntry(stringResource(R.string.last_result), state.diagnostics.lastResult.ifBlank { empty })
-                DiagnosticEntry(stringResource(R.string.last_sunrise), state.diagnostics.lastSunrise.ifBlank { empty })
+                val devices = state.settings.devices
+                val alarm = state.diagnostics.lastAlarm?.let { describeRun(it, devices) } ?: empty
+                val sunrise = state.diagnostics.lastSunrise?.let { describeRun(it, devices) } ?: empty
+                DiagnosticEntry(stringResource(R.string.last_alarm), alarm)
+                DiagnosticEntry(stringResource(R.string.last_sunrise), sunrise)
                 TextButton(onClick = actions.onPermissionClick) { Text(stringResource(R.string.manage_access)) }
                 TextButton(onClick = actions.onAppSettings) { Text(stringResource(R.string.open_app_settings)) }
             }

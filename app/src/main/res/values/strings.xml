@@ -22,6 +22,11 @@
     <string name="sunrise_starts">Starts %1$s</string>
     <string name="sunrise_no_alarm">Waiting for the next Samsung Clock alarm</string>
     <string name="sunrise_needs_access">Needs alarm permission</string>
+    <string name="sunrise_paused">Paused while Alarm lights is off</string>
+    <string name="needs_access_first">Allow alarm detection first</string>
+    <string name="needs_light_first">Add a light first</string>
+    <string name="change">Change</string>
+    <string name="edit_light">Edit light</string>
     <string name="access_warning">Alarm detection not allowed</string>
     <string name="access_allow">Allow</string>
     <string name="lights">Lights</string>
@@ -38,7 +43,7 @@
     <string name="searching">Searching…</string>
     <string name="search_again">Search again</string>
     <string name="no_devices">No lights found on this Wi-Fi</string>
-    <string name="discovery_failed">Search failed: %1$s</string>
+    <string name="discovery_failed">Search failed. Check Wi-Fi and try again.</string>
     <string name="already_added">Added</string>
     <string name="manual_address">Or enter address</string>
     <string name="address_placeholder">192.168.1.50</string>
@@ -47,36 +52,51 @@
 
     <!-- Light editor sheet -->
     <string name="connection_checking">Checking…</string>
-    <string name="connection_online">Last seen online</string>
+    <string name="connection_online">Online</string>
     <string name="connection_offline">Offline</string>
-    <string name="retry">Retry</string>
     <string name="preset">Preset</string>
     <string name="keep_current_preset">Keep current look</string>
     <string name="light_summary">%1$s · %2$s</string>
     <string name="preset_number">Preset %1$d</string>
     <string name="loading_presets">Loading…</string>
-    <string name="presets_failed">Couldn\'t load presets</string>
     <string name="no_presets">No presets on this light</string>
     <string name="brightness">Brightness</string>
     <string name="brightness_value">%1$d%%</string>
     <string name="test_light">Preview on light</string>
     <string name="test_light_running">Sending preview…</string>
     <string name="test_light_success">Preview sent</string>
-    <string name="test_light_failed">Preview failed: %1$s</string>
     <string name="remove">Remove</string>
     <string name="remove_light_title">Remove %1$s?</string>
-    <string name="save">Save</string>
+    <string name="done">Done</string>
     <string name="light_options">Light options</string>
     <string name="light_connection">Connection</string>
     <string name="light_connection_address">Address: %1$s</string>
     <string name="check_connection">Check connection</string>
     <string name="remove_light">Remove light</string>
 
+    <!-- Request failures, shown in plain language -->
+    <string name="failure_unreachable">Can\'t reach the light. Is it on and on this Wi-Fi?</string>
+    <string name="failure_timeout">The light didn\'t answer in time</string>
+    <string name="failure_unexpected">This device didn\'t answer like a WLED light</string>
+    <string name="failure_invalid">This setting isn\'t valid</string>
+    <string name="failure_preset">The light didn\'t switch to the preset</string>
+
     <!-- Diagnostics -->
     <string name="last_event">Last Samsung Clock notification</string>
-    <string name="last_result">Last alarm result</string>
+    <string name="last_alarm">Last alarm</string>
     <string name="last_sunrise">Last sunrise</string>
     <string name="none_yet">None yet</string>
+    <string name="run_line">%1$s · %2$s</string>
+    <string name="run_sent">Lights contacted</string>
+    <string name="run_sending">Contacting lights…</string>
+    <string name="run_sync_off">Alarm lights was off</string>
+    <string name="run_no_light">No light set up</string>
+    <string name="run_too_late">Alarm noticed too late, lights left off</string>
+    <string name="run_skipped">Skipped: the alarm changed</string>
+    <string name="run_timed_out">Lights didn\'t answer in time</string>
+    <string name="run_crashed">Stopped by an unexpected error</string>
+    <string name="light_result">%1$s: %2$s</string>
+    <string name="light_ok">OK</string>
     <string name="manage_access">Notification access</string>
     <string name="open_app_settings">App settings</string>
 </resources>

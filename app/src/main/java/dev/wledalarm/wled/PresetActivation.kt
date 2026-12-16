@@ -8,11 +8,11 @@ import org.json.JSONObject
 internal class PresetActivation(private val stateRequest: (String?, (JSONObject) -> Boolean) -> WledResult) {
     suspend fun apply(presetId: Int, brightness: Int): WledResult {
         val inputError = when {
-            presetId !in WledPreset.ID_RANGE -> "Invalid preset"
-            brightness !in MIN_BRIGHTNESS..MAX_BRIGHTNESS -> "Invalid brightness"
+            presetId !in WledPreset.ID_RANGE -> "preset $presetId"
+            brightness !in MIN_BRIGHTNESS..MAX_BRIGHTNESS -> "brightness $brightness"
             else -> null
         }
-        if (inputError != null) return WledResult.Failure(inputError)
+        if (inputError != null) return WledResult.Failure(WledFailure.INVALID_REQUEST, inputError)
         val (status, currentPreset) = readActivePreset()
         val preset = when {
             status is WledResult.Failure || currentPreset == presetId -> status
@@ -36,7 +36,7 @@ internal class PresetActivation(private val stateRequest: (String?, (JSONObject)
             val (status, currentPreset) = readActivePreset()
             if (status is WledResult.Failure || currentPreset == presetId) return status
         }
-        return WledResult.Failure("WLED did not confirm the selected preset")
+        return WledResult.Failure(WledFailure.PRESET_NOT_CONFIRMED, "preset $presetId")
     }
 
     private fun readActivePreset(): Pair<WledResult, Int?> {

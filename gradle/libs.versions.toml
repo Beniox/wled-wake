@@ -5,6 +5,8 @@ compose-bom = "2025.10.00"
 activity = "1.10.1"
 coroutines = "1.10.2"
 junit = "4.13.2"
+espresso = "3.7.0"
+test-runner = "1.7.0"
 json = "20250517"
 detekt = "1.23.8"
 ktlint = "12.3.0"
@@ -14,6 +16,9 @@ compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }
+test-runner = { module = "androidx.test:runner", version.ref = "test-runner" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { module = "junit:junit", version.ref = "junit" }

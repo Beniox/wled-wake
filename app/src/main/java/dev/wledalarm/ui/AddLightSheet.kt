@@ -84,9 +84,8 @@ private fun FoundLights(state: ScreenState, onAdd: (DeviceAddress, String) -> Un
         }
         return
     }
-    val error = setup.discoveryError
     val message = when {
-        error != null -> stringResource(R.string.discovery_failed, error)
+        setup.isDiscoveryFailed -> stringResource(R.string.discovery_failed)
         setup.devices.isNullOrEmpty() -> stringResource(R.string.no_devices)
         else -> null
     }

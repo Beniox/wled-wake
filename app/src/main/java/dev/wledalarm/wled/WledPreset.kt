@@ -8,7 +8,7 @@ data class WledPreset(val id: Int, val name: String) {
 
         fun readCatalog(json: JSONObject): List<WledPreset> = ID_RANGE.mapNotNull { id ->
             json.optJSONObject(id.toString())?.let { preset ->
-                WledPreset(id, preset.optString("n").trim())
+                WledPreset(id, preset.optString("n").toDeviceLabel())
             }
         }
     }

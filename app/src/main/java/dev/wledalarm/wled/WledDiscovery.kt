@@ -31,7 +31,7 @@ class WledDiscovery(context: Context) {
                 val address = resolved.address() ?: return@collect
                 if (!seen.add(address)) return@collect
                 if (withContext(Dispatchers.IO) { WledClient().isWledDevice(address) }) {
-                    onDevice(DiscoveredWled(resolved.serviceName, address))
+                    onDevice(DiscoveredWled(resolved.serviceName.orEmpty().toDeviceLabel(), address))
                 }
             }
         }

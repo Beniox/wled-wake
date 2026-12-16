@@ -90,7 +90,7 @@ private fun PresetOptions(setup: WledSetupState, onSelect: (WledPreset?) -> Unit
     val presets = setup.presets.orEmpty()
     val message = when {
         setup.isLoadingPresets -> stringResource(R.string.loading_presets)
-        setup.presetError != null -> stringResource(R.string.presets_failed)
+        setup.presetError != null -> stringResource(setup.presetError.messageRes())
         presets.isEmpty() -> stringResource(R.string.no_presets)
         else -> null
     }

@@ -3,6 +3,8 @@ package dev.wledalarm.ui
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.DeviceSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SetupProgressTest {
@@ -23,31 +25,18 @@ class SetupProgressTest {
     }
 
     @Test
-    fun incompleteSetupWithSyncOffNeedsSetup() {
-        val progress = SetupProgress(hasAlarmAccess = false, configuredLights = 1)
-
-        assertEquals(SyncStatus.NEEDS_SETUP, progress.status(isSyncEnabled = false))
+    fun setupIsCompleteWithAccessAndALight() {
+        assertTrue(SetupProgress(hasAlarmAccess = true, configuredLights = 1).isComplete)
     }
 
     @Test
-    fun completeSetupWithSyncOffIsReady() {
-        val progress = SetupProgress(hasAlarmAccess = true, configuredLights = 1)
-
-        assertEquals(SyncStatus.READY_OFF, progress.status(isSyncEnabled = false))
+    fun setupIsIncompleteWithoutAccess() {
+        assertFalse(SetupProgress(hasAlarmAccess = false, configuredLights = 2).isComplete)
     }
 
     @Test
-    fun completeSetupWithSyncOnIsActive() {
-        val progress = SetupProgress(hasAlarmAccess = true, configuredLights = 2)
-
-        assertEquals(SyncStatus.ACTIVE, progress.status(isSyncEnabled = true))
-    }
-
-    @Test
-    fun revokedAccessWithSyncOnIsPaused() {
-        val progress = SetupProgress(hasAlarmAccess = false, configuredLights = 1)
-
-        assertEquals(SyncStatus.PAUSED, progress.status(isSyncEnabled = true))
+    fun setupIsIncompleteWithoutALight() {
+        assertFalse(SetupProgress(hasAlarmAccess = true, configuredLights = 0).isComplete)
     }
 
     @Test

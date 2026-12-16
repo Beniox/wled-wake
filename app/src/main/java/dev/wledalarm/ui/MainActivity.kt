@@ -31,6 +31,7 @@ import kotlinx.coroutines.cancel
 class MainActivity : ComponentActivity() {
     private companion object {
         const val APPEARANCE_KEY = "appearance"
+        const val SELECTED_LIGHT_KEY = "selected_light"
     }
 
     private val store by lazy { SettingsStore(this) }
@@ -60,7 +61,7 @@ class MainActivity : ComponentActivity() {
             editor = editor,
             onPermissionClick = systemSettings::openNotificationAccess,
             onExactAlarmClick = systemSettings::openExactAlarmAccess,
-            onTestClick = wledSetup::testConnection,
+            onCheckConnection = wledSetup::testConnection,
             onCheckDevice = wledSetup::checkDevice,
             onDiscover = wledSetup::discover,
             onStopDiscovery = wledSetup::stopDiscovery,
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
         val savedAppearance = getPreferences(MODE_PRIVATE).getString(APPEARANCE_KEY, null)
         appearance = Appearance.entries.firstOrNull { it.name == savedAppearance } ?: Appearance.SYSTEM
         enableEdgeToEdge()
+        savedInstanceState?.let { editor.select(it.getInt(SELECTED_LIGHT_KEY)) }
         refresh()
         setContent {
             WledTheme(appearance, window) {
@@ -93,6 +95,11 @@ class MainActivity : ComponentActivity() {
                 MainScreen(state, actions)
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(SELECTED_LIGHT_KEY, editor.selected)
     }
 
     override fun onResume() {

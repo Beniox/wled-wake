@@ -24,6 +24,3 @@ data class AppSettings(
         val SUNRISE_MINUTE_OPTIONS = listOf(0, 10, 15, 20, 30, 45, 60)
     }
 }
-
-/** Last outcomes, kept locally for the Diagnostics dialog. */
-data class DiagnosticLog(val lastEvent: String = "", val lastResult: String = "", val lastSunrise: String = "")

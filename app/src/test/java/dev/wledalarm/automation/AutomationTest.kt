@@ -4,20 +4,28 @@ import dev.wledalarm.alarm.AlarmSignal
 import dev.wledalarm.alarm.SamsungAlarmClassifier
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.DeviceSettings
+import dev.wledalarm.settings.LightOutcome
+import dev.wledalarm.settings.RunRecord
+import dev.wledalarm.settings.RunStatus
+import dev.wledalarm.wled.DeviceAddress
+import dev.wledalarm.wled.WledFailure
 import dev.wledalarm.wled.WledResult
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutomationTest {
+    private val first = address("192.168.1.5")
+    private val second = address("192.168.1.6")
     private val signal = AlarmSignal(SamsungAlarmClassifier.SAMSUNG_CLOCK, "alarm-1", "alarm", true, true, 1_000)
 
     private class FakePort : AutomationPort {
         var current = AppSettings(listOf(DeviceSettings("192.168.1.5")), true)
         var calls = 0
         var activationTargets = emptyList<ActivationTarget>()
-        var unavailableDevice: Int? = null
+        var unavailableDevice: DeviceAddress? = null
         val claimed = mutableSetOf<String>()
         override fun settings(): AppSettings = current
         override fun claim(key: String, nowMillis: Long): Boolean = claimed.add(key)
@@ -25,8 +33,8 @@ class AutomationTest {
             calls++
             activationTargets = targets
             return targets.map {
-                val result = if (it.number == unavailableDevice) WledResult.Failure("Offline") else WledResult.Success
-                DeviceActivation(it.number, result)
+                val result = if (it.address == unavailableDevice) OFFLINE else WledResult.Success
+                DeviceActivation(it.address, result)
             }
         }
     }
@@ -34,7 +42,7 @@ class AutomationTest {
     @Test fun activatesOnceForRepeatedSignal() = runBlocking {
         val port = FakePort()
         val automation = Automation(port)
-        val expected = AutomationOutcome.Executed(listOf(DeviceActivation(1, WledResult.Success)))
+        val expected = AutomationOutcome.Executed(listOf(DeviceActivation(first, WledResult.Success)))
         assertEquals(expected, automation.handle(signal, 1_000))
         assertEquals(AutomationOutcome.Duplicate, automation.handle(signal, 1_001))
         assertEquals(1, port.calls)
@@ -61,17 +69,16 @@ class AutomationTest {
     }
 
     @Test fun activatesSeveralDevicesWithTheirOwnSettingsAndReturnsIndividualResults() = runBlocking {
-        val first = DeviceSettings("192.168.1.5", brightness = 50)
-        val second = DeviceSettings("192.168.1.6", presetId = 7)
+        val firstSettings = DeviceSettings(first.host, brightness = 50)
+        val secondSettings = DeviceSettings(second.host, presetId = 7)
         val port = FakePort().apply {
-            current = AppSettings(listOf(first, second), isEnabled = true)
-            unavailableDevice = 1
+            current = AppSettings(listOf(firstSettings, secondSettings), isEnabled = true)
+            unavailableDevice = first
         }
         val outcome = Automation(port).handle(signal, 1_000)
-        val expected =
-            listOf(DeviceActivation(1, WledResult.Failure("Offline")), DeviceActivation(2, WledResult.Success))
+        val expected = listOf(DeviceActivation(first, OFFLINE), DeviceActivation(second, WledResult.Success))
         assertEquals(AutomationOutcome.Executed(expected), outcome)
-        assertEquals(listOf(first, second), port.activationTargets.map { it.settings })
+        assertEquals(listOf(firstSettings, secondSettings), port.activationTargets.map { it.settings })
     }
 
     @Test fun skipsDuplicateAndUnconfiguredDevices() = runBlocking {
@@ -82,6 +89,34 @@ class AutomationTest {
             )
         }
         Automation(port).handle(signal, 1_000)
-        assertEquals(listOf(1), port.activationTargets.map { it.number })
+        assertEquals(listOf("wled.local"), port.activationTargets.map { it.address.host })
+    }
+
+    @Test fun executedOutcomeRecordsEachLightWithItsFailureKind() {
+        val outcome = AutomationOutcome.Executed(
+            listOf(DeviceActivation(first, OFFLINE), DeviceActivation(second, WledResult.Success))
+        )
+        val expected = RunRecord(
+            atMillis = 5,
+            status = RunStatus.SENT,
+            lights = listOf(LightOutcome(first.host, WledFailure.UNREACHABLE), LightOutcome(second.host, null)),
+            detail = "idle=false"
+        )
+        assertEquals(expected, outcome.toRunRecord(5, "idle=false"))
+    }
+
+    @Test fun ignoredAndDuplicateOutcomesAreNotRecorded() {
+        assertNull(AutomationOutcome.Ignored.toRunRecord(5, ""))
+        assertNull(AutomationOutcome.Duplicate.toRunRecord(5, ""))
+    }
+
+    @Test fun disabledSyncIsRecordedWithoutLights() {
+        assertEquals(RunRecord(5, RunStatus.SYNC_OFF), AutomationOutcome.Disabled.toRunRecord(5, ""))
+    }
+
+    private fun address(host: String): DeviceAddress = requireNotNull(DeviceAddress.parse(host))
+
+    private companion object {
+        val OFFLINE = WledResult.Failure(WledFailure.UNREACHABLE)
     }
 }

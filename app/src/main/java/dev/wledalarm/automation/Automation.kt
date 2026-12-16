@@ -5,6 +5,9 @@ import dev.wledalarm.alarm.AlarmSignal
 import dev.wledalarm.alarm.SamsungAlarmClassifier
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.DeviceSettings
+import dev.wledalarm.settings.LightOutcome
+import dev.wledalarm.settings.RunRecord
+import dev.wledalarm.settings.RunStatus
 import dev.wledalarm.wled.DeviceAddress
 import dev.wledalarm.wled.WledResult
 
@@ -14,8 +17,8 @@ interface AutomationPort {
     suspend fun activate(targets: List<ActivationTarget>): List<DeviceActivation>
 }
 
-data class ActivationTarget(val number: Int, val address: DeviceAddress, val settings: DeviceSettings)
-data class DeviceActivation(val number: Int, val result: WledResult)
+data class ActivationTarget(val address: DeviceAddress, val settings: DeviceSettings)
+data class DeviceActivation(val address: DeviceAddress, val result: WledResult)
 
 sealed interface AutomationOutcome {
     data object Ignored : AutomationOutcome
@@ -46,8 +49,27 @@ class Automation(private val port: AutomationPort) {
     }
 
     private fun targetsFor(settings: AppSettings): List<ActivationTarget> = settings.devices
-        .mapIndexedNotNull { index, device ->
-            DeviceAddress.parse(device.address)?.let { address -> ActivationTarget(index + 1, address, device) }
-        }
+        .mapNotNull { device -> DeviceAddress.parse(device.address)?.let { ActivationTarget(it, device) } }
         .distinctBy { it.address }
 }
+
+/** The Diagnostics record for an outcome; null for notifications that were not an alarm worth recording. */
+fun AutomationOutcome.toRunRecord(atMillis: Long, detail: String): RunRecord? {
+    val status = when (this) {
+        AutomationOutcome.Ignored, AutomationOutcome.Duplicate -> return null
+        AutomationOutcome.Disabled -> RunStatus.SYNC_OFF
+        AutomationOutcome.InvalidAddress -> RunStatus.NO_LIGHT
+        AutomationOutcome.Stale -> RunStatus.TOO_LATE
+        is AutomationOutcome.Executed -> RunStatus.SENT
+    }
+    val lights = (this as? AutomationOutcome.Executed)?.devices.orEmpty().map { it.address.toOutcome(it.result) }
+    return RunRecord(atMillis, status, lights, detail)
+}
+
+fun DeviceAddress.toOutcome(result: WledResult): LightOutcome = LightOutcome(
+    address = host,
+    failure = when (result) {
+        WledResult.Success -> null
+        is WledResult.Failure -> result.kind
+    }
+)

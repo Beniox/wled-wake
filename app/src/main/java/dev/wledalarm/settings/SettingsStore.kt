@@ -6,13 +6,19 @@ import android.util.Log
 import dev.wledalarm.wled.WledPreset
 import org.json.JSONException
 
-class SettingsStore(context: Context) {
+/** The part of [SettingsStore] that edits configuration, so editing logic can be tested without Android. */
+interface SettingsStorage {
+    fun read(): AppSettings
+    fun save(settings: AppSettings)
+}
+
+class SettingsStore(context: Context) : SettingsStorage {
     private companion object {
         const val DUPLICATE_WINDOW_MILLIS = 120_000L
     }
     private val preferences = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    fun read(): AppSettings = AppSettings(
+    override fun read(): AppSettings = AppSettings(
         devices = readDevices(),
         isEnabled = preferences.getBoolean("enabled", false),
         sunriseMinutes = preferences.getInt("sunrise_minutes", 0)
@@ -29,7 +35,7 @@ class SettingsStore(context: Context) {
         }
     }
 
-    fun save(settings: AppSettings) {
+    override fun save(settings: AppSettings) {
         preferences.edit()
             .putString("devices", DeviceSettingsJson.write(settings.devices))
             .remove("address")
@@ -42,8 +48,8 @@ class SettingsStore(context: Context) {
 
     fun diagnostics(): DiagnosticLog = DiagnosticLog(
         lastEvent = preferences.getString("last_event", "").orEmpty(),
-        lastResult = preferences.getString("last_result", "").orEmpty(),
-        lastSunrise = preferences.getString("last_sunrise", "").orEmpty()
+        lastAlarm = RunRecordJson.read(preferences.getString("last_alarm", null)),
+        lastSunrise = RunRecordJson.read(preferences.getString("last_sunrise_run", null))
     )
 
     fun observe(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
@@ -58,12 +64,12 @@ class SettingsStore(context: Context) {
         preferences.edit().putString("last_event", value).apply()
     }
 
-    fun recordSunrise(value: String) {
-        preferences.edit().putString("last_sunrise", value).apply()
+    fun recordSunrise(record: RunRecord) {
+        preferences.edit().putString("last_sunrise_run", RunRecordJson.write(record)).remove("last_sunrise").apply()
     }
 
-    fun recordResult(value: String) {
-        preferences.edit().putString("last_result", value).apply()
+    fun recordAlarm(record: RunRecord) {
+        preferences.edit().putString("last_alarm", RunRecordJson.write(record)).remove("last_result").apply()
     }
 
     @Synchronized

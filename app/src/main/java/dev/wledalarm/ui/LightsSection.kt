@@ -73,10 +73,15 @@ private fun LightRow(light: DeviceSettings, onClick: () -> Unit) {
         headlineContent = { Text(light.displayName()) },
         supportingContent = {
             val brightness = stringResource(R.string.brightness_value, brightnessPercent(light.brightness))
-            Text(stringResource(R.string.light_summary, presetLabel(light), brightness))
+            Column {
+                Text(stringResource(R.string.light_summary, presetLabel(light), brightness))
+                // A named light still shows its address, so two similar names can be told apart.
+                if (light.name.isNotBlank()) Text(light.address, style = MaterialTheme.typography.bodySmall)
+            }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+        modifier = Modifier.fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.edit_light), onClick = onClick)
     )
 }
 
@@ -89,14 +94,16 @@ internal fun SetupSection(isAccessGranted: Boolean, actions: ScreenActions) {
             headlineContent = { Text(stringResource(R.string.access_row)) },
             trailingContent = { AccessState(isAccessGranted) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.fillMaxWidth().clickable(onClick = actions.onPermissionClick)
+            modifier = Modifier.fillMaxWidth()
+                .clickable(onClickLabel = stringResource(R.string.manage_access), onClick = actions.onPermissionClick)
         )
         HorizontalDivider()
         ListItem(
             headlineContent = { Text(stringResource(R.string.battery_row)) },
             supportingContent = { Text(stringResource(R.string.battery_hint)) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.fillMaxWidth().clickable(onClick = actions.onAppSettings)
+            modifier = Modifier.fillMaxWidth()
+                .clickable(onClickLabel = stringResource(R.string.open_app_settings), onClick = actions.onAppSettings)
         )
     }
 }

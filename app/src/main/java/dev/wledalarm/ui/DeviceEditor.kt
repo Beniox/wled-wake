@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import dev.wledalarm.settings.AppSettings
 import dev.wledalarm.settings.DeviceSettings
 import dev.wledalarm.settings.MAX_WLED_DEVICES
-import dev.wledalarm.settings.SettingsStore
+import dev.wledalarm.settings.SettingsStorage
 import dev.wledalarm.wled.DeviceAddress
 
 /**
@@ -15,7 +15,7 @@ import dev.wledalarm.wled.DeviceAddress
  * entries with an address, so a blank entry is reused by the next added light.
  */
 internal class DeviceEditor(
-    private val store: SettingsStore,
+    private val store: SettingsStorage,
     private val clearDeviceResults: () -> Unit,
     private val onSaved: () -> Unit
 ) {

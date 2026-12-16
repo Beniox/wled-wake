@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -38,14 +39,33 @@ class WledClientTest {
         assertEquals("{\"on\":true,\"bri\":128}", connection.sent.toString())
     }
 
-    @Test fun reportsNetworkFailure() {
+    @Test fun reportsUnreachableLight() {
         val client = WledClient { FakeConnection(failure = IOException("unreachable")) }
-        assertTrue(client.turnOn(address, 128) is WledResult.Failure)
+        assertEquals(WledFailure.UNREACHABLE, client.turnOn(address, 128).failureKind())
+    }
+
+    @Test fun reportsTimeoutSeparatelyFromUnreachable() {
+        val client = WledClient { FakeConnection(failure = SocketTimeoutException()) }
+        assertEquals(WledFailure.TIMEOUT, client.turnOn(address, 128).failureKind())
     }
 
     @Test fun rejectsUnexpectedResponseAndHttpError() {
-        assertTrue(WledClient { FakeConnection(response = "{}") }.turnOn(address, 128) is WledResult.Failure)
-        assertEquals(WledResult.Failure("HTTP 503"), WledClient { FakeConnection(status = 503) }.turnOn(address, 128))
+        val unexpected = WledClient { FakeConnection(response = "{}") }.turnOn(address, 128)
+        val httpError = WledClient { FakeConnection(status = 503) }.turnOn(address, 128)
+        assertEquals(WledFailure.UNEXPECTED_RESPONSE, unexpected.failureKind())
+        assertEquals(WledResult.Failure(WledFailure.UNEXPECTED_RESPONSE, "HTTP 503"), httpError)
+    }
+
+    @Test fun rejectsOversizedResponseWithoutReadingItAll() {
+        val oversized = "{\"success\":true,\"pad\":\"" + "x".repeat(300 * 1024) + "\"}"
+        val result = WledClient { FakeConnection(response = oversized) }.turnOn(address, 128)
+        assertEquals(WledFailure.UNEXPECTED_RESPONSE, result.failureKind())
+    }
+
+    @Test fun shortensOverlongDeviceName() {
+        val name = "a".repeat(500)
+        val client = WledClient { FakeConnection(response = """{"ver":"0.15.0","name":"$name"}""") }
+        assertEquals(64, client.readName(address).second.length)
     }
 
     @Test fun verifiesDeviceInfoWithoutChangingLight() {
@@ -67,7 +87,10 @@ class WledClientTest {
     @Test fun rejectsSunriseLongerThanWledSupports() {
         val connection = FakeConnection()
 
-        assertTrue(WledClient { connection }.startSunrise(address, 200, 61) is WledResult.Failure)
+        assertEquals(
+            WledFailure.INVALID_REQUEST,
+            WledClient { connection }.startSunrise(address, 200, 61).failureKind()
+        )
         assertEquals("", connection.sent.toString())
     }
 
@@ -124,7 +147,7 @@ class WledClientTest {
         val requests = ArrayDeque(listOf(FakeConnection(response = """{"ps":3}"""), preset) + states)
         val client = WledClient { requests.removeFirst() }
 
-        assertTrue(client.applyPreset(address, 7, 42) is WledResult.Failure)
+        assertEquals(WledFailure.PRESET_NOT_CONFIRMED, client.applyPreset(address, 7, 42).failureKind())
         assertTrue(states.all { it.requestMethod == "GET" })
         assertTrue(requests.isEmpty())
     }
@@ -135,4 +158,6 @@ class WledClientTest {
         assertFalse(otherDevice.isWledDevice(address))
         assertTrue(wled.isWledDevice(address))
     }
+
+    private fun WledResult.failureKind(): WledFailure? = (this as? WledResult.Failure)?.kind
 }

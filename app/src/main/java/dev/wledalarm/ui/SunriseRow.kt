@@ -45,7 +45,11 @@ internal fun SunriseRow(state: ScreenState, actions: ScreenActions) {
                 }
             }
         }
-        if (minutes > 0 && state.settings.isEnabled) SunriseStatus(state.sunrise, actions.onExactAlarmClick)
+        when {
+            minutes == 0 -> Unit
+            state.settings.isEnabled -> SunriseStatus(state.sunrise, actions.onExactAlarmClick)
+            else -> StatusText(stringResource(R.string.sunrise_paused))
+        }
     }
 }
 

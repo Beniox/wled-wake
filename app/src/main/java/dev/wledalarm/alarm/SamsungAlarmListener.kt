@@ -4,18 +4,21 @@ import android.app.Notification
 import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import dev.wledalarm.automation.ActivationTarget
 import dev.wledalarm.automation.Automation
-import dev.wledalarm.automation.AutomationOutcome
 import dev.wledalarm.automation.AutomationPort
 import dev.wledalarm.automation.DeviceActivation
 import dev.wledalarm.automation.activateAlarmLight
+import dev.wledalarm.automation.toRunRecord
 import dev.wledalarm.settings.AppSettings
+import dev.wledalarm.settings.RunRecord
+import dev.wledalarm.settings.RunStatus
 import dev.wledalarm.settings.SettingsStore
 import dev.wledalarm.wled.WledClient
-import dev.wledalarm.wled.WledResult
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,9 +33,17 @@ import kotlinx.coroutines.sync.withLock
 class SamsungAlarmListener : NotificationListenerService() {
     private companion object {
         const val WLED_WAKE_TIMEOUT_MILLIS = 8_000L
+        const val LOG_TAG = "WledAlarmListener"
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // An unexpected error must not crash the listener process; it is recorded so Diagnostics can show it.
+    // Cancellation never reaches this handler.
+    private val crashHandler = CoroutineExceptionHandler { _, error ->
+        Log.e(LOG_TAG, "Alarm handling failed", error)
+        val record = RunRecord(System.currentTimeMillis(), RunStatus.CRASHED, detail = error.javaClass.simpleName)
+        SettingsStore(applicationContext).recordAlarm(record)
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + crashHandler)
     private val eventMutex = Mutex()
 
     // Android may deliver NEXT_ALARM_CLOCK_CHANGED only to runtime receivers, so Samsung Clock activity
@@ -73,14 +84,12 @@ class SamsungAlarmListener : NotificationListenerService() {
             override fun settings(): AppSettings = store.read()
             override fun claim(key: String, nowMillis: Long): Boolean = store.claimEvent(key, nowMillis)
             override suspend fun activate(targets: List<ActivationTarget>): List<DeviceActivation> {
-                store.recordResult("$stamp WLED request started ($powerState)")
+                store.recordAlarm(RunRecord(signal.postedAtMillis, RunStatus.SENDING, detail = powerState))
                 return activateWled(power, targets)
             }
         }
         val outcome = Automation(port).handle(signal, System.currentTimeMillis())
-        if (outcome != AutomationOutcome.Duplicate && outcome != AutomationOutcome.Ignored) {
-            store.recordResult("$stamp ${outcome.description()} ($powerState)")
-        }
+        outcome.toRunRecord(signal.postedAtMillis, powerState)?.let(store::recordAlarm)
     }
 
     private suspend fun activateWled(power: PowerManager, targets: List<ActivationTarget>): List<DeviceActivation> {
@@ -94,22 +103,7 @@ class SamsungAlarmListener : NotificationListenerService() {
     }
 
     private suspend fun sendCommand(target: ActivationTarget): DeviceActivation =
-        DeviceActivation(target.number, activateAlarmLight(WledClient(), target.address, target.settings))
-
-    private fun AutomationOutcome.description(): String = when (this) {
-        AutomationOutcome.Ignored -> "Ignored notification"
-        AutomationOutcome.Disabled -> "Sync disabled"
-        AutomationOutcome.Duplicate -> "Duplicate event"
-        AutomationOutcome.InvalidAddress -> "No valid WLED device address"
-        AutomationOutcome.Stale -> "Alarm arrived too late"
-        is AutomationOutcome.Executed -> devices.joinToString(separator = "; ") { device ->
-            val status = when (val result = device.result) {
-                WledResult.Success -> "WLED activated"
-                is WledResult.Failure -> "WLED failed: ${result.reason}"
-            }
-            "Device ${device.number}: $status"
-        }
-    }
+        DeviceActivation(target.address, activateAlarmLight(WledClient(), target.address, target.settings))
 
     override fun onDestroy() {
         scope.cancel()

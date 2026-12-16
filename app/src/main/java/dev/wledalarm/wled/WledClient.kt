@@ -2,17 +2,15 @@ package dev.wledalarm.wled
 
 import dev.wledalarm.settings.MAX_BRIGHTNESS
 import dev.wledalarm.settings.MIN_BRIGHTNESS
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.Proxy
+import java.net.SocketTimeoutException
 import java.net.URL
 import org.json.JSONException
 import org.json.JSONObject
-
-sealed interface WledResult {
-    data object Success : WledResult
-    data class Failure(val reason: String) : WledResult
-}
 
 class WledClient(
     private val connectionFactory: (URL) -> HttpURLConnection = {
@@ -23,7 +21,7 @@ class WledClient(
     fun readName(address: DeviceAddress): Pair<WledResult, String> {
         var name = ""
         val result = request(address.infoUri().toURL(), null) { response ->
-            name = response.optString("name").trim()
+            name = response.optString("name").toDeviceLabel()
             response.optString("ver").isNotBlank()
         }
         return result to name
@@ -43,7 +41,9 @@ class WledClient(
     }
 
     fun turnOn(address: DeviceAddress, brightness: Int): WledResult {
-        if (brightness !in MIN_BRIGHTNESS..MAX_BRIGHTNESS) return WledResult.Failure("Invalid brightness")
+        if (brightness !in MIN_BRIGHTNESS..MAX_BRIGHTNESS) {
+            return WledResult.Failure(WledFailure.INVALID_REQUEST, "brightness $brightness")
+        }
         return request(address.stateUri().toURL(), buildTurnOnBody(brightness)) { response ->
             response.optBoolean("success", false)
         }
@@ -60,7 +60,7 @@ class WledClient(
             minutes !in 1..MAX_SUNRISE_MINUTES -> "Invalid sunrise duration"
             else -> null
         }
-        if (error != null) return WledResult.Failure(error)
+        if (error != null) return WledResult.Failure(WledFailure.INVALID_REQUEST, error)
         return request(address.stateUri().toURL(), buildSunriseBody(brightness, minutes)) { response ->
             response.optBoolean("success", false)
         }
@@ -80,10 +80,14 @@ class WledClient(
         valid: (JSONObject) -> Boolean
     ): WledResult = try {
         execute(url, body, timeouts, valid)
+    } catch (error: SocketTimeoutException) {
+        WledResult.Failure(WledFailure.TIMEOUT, error.javaClass.simpleName)
+    } catch (error: ResponseTooLargeException) {
+        WledResult.Failure(WledFailure.UNEXPECTED_RESPONSE, error.javaClass.simpleName)
     } catch (error: IOException) {
-        WledResult.Failure(error.javaClass.simpleName)
+        WledResult.Failure(WledFailure.UNREACHABLE, error.javaClass.simpleName)
     } catch (error: JSONException) {
-        WledResult.Failure(error.javaClass.simpleName)
+        WledResult.Failure(WledFailure.UNEXPECTED_RESPONSE, error.javaClass.simpleName)
     }
 
     private fun execute(
@@ -116,12 +120,14 @@ class WledClient(
 
     private fun readResponse(connection: HttpURLConnection, valid: (JSONObject) -> Boolean): WledResult {
         if (connection.responseCode !in HTTP_OK_MIN..HTTP_OK_MAX) {
-            return WledResult.Failure(
-                "HTTP ${connection.responseCode}"
-            )
+            return WledResult.Failure(WledFailure.UNEXPECTED_RESPONSE, "HTTP ${connection.responseCode}")
         }
-        val response = connection.inputStream.bufferedReader().use { it.readText() }
-        return if (valid(JSONObject(response))) WledResult.Success else WledResult.Failure("Unexpected WLED response")
+        val response = connection.inputStream.use(::readLimited)
+        return if (valid(JSONObject(response))) {
+            WledResult.Success
+        } else {
+            WledResult.Failure(WledFailure.UNEXPECTED_RESPONSE, "Unexpected JSON")
+        }
     }
 
     companion object {
@@ -140,3 +146,21 @@ class WledClient(
 }
 
 private data class RequestTimeouts(val connectMillis: Int, val readMillis: Int)
+
+/** Large enough for a full WLED presets.json, small enough that a hostile device cannot exhaust memory. */
+private const val MAX_RESPONSE_BYTES = 256 * 1024
+private const val READ_CHUNK_BYTES = 8 * 1024
+
+private class ResponseTooLargeException : IOException("Response exceeds $MAX_RESPONSE_BYTES bytes")
+
+private fun readLimited(input: InputStream): String {
+    val body = ByteArrayOutputStream()
+    val chunk = ByteArray(READ_CHUNK_BYTES)
+    var count = input.read(chunk)
+    while (count >= 0) {
+        body.write(chunk, 0, count)
+        if (body.size() > MAX_RESPONSE_BYTES) throw ResponseTooLargeException()
+        count = input.read(chunk)
+    }
+    return body.toString(Charsets.UTF_8.name())
+}
