@@ -107,7 +107,9 @@ internal fun SetupSection(state: ScreenState, actions: ScreenActions) {
         HorizontalDivider()
         ListItem(
             headlineContent = { Text(stringResource(R.string.battery_row)) },
-            supportingContent = { Text(stringResource(R.string.battery_hint)) },
+            supportingContent = {
+                Text(stringResource(if (state.isBatteryUnrestricted) R.string.battery_ok else R.string.battery_hint))
+            },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.fillMaxWidth()
                 .clickable(onClickLabel = stringResource(R.string.open_app_settings), onClick = actions.onAppSettings)

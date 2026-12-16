@@ -68,7 +68,8 @@ internal data class ScreenState(
     val nextAlarm: NextAlarm?,
     val sunrise: SunriseState,
     /** Installed clock apps offered in the alarm app selection. */
-    val installedAlarmApps: List<AlarmApp> = emptyList()
+    val installedAlarmApps: List<AlarmApp> = emptyList(),
+    val isBatteryUnrestricted: Boolean = false
 ) {
     val device: DeviceSettings get() = settings.devices[selectedDevice]
     val progress: SetupProgress get() = SetupProgress.of(settings, permissionGranted)

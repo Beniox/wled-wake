@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private var nextAlarm by mutableStateOf<NextAlarm?>(null)
     private var sunrise by mutableStateOf(SunriseState())
     private var installedAlarmApps by mutableStateOf(emptyList<AlarmApp>())
+    private var isBatteryUnrestricted by mutableStateOf(false)
     private val nextAlarmReader by lazy { NextAlarmReader(this) }
     private val sunriseScheduler by lazy { SunriseScheduler(this) }
     private val nextAlarmReceiver = object : BroadcastReceiver() {
@@ -94,7 +95,8 @@ class MainActivity : ComponentActivity() {
                     appearance = appearance,
                     nextAlarm = nextAlarm,
                     sunrise = sunrise,
-                    installedAlarmApps = installedAlarmApps
+                    installedAlarmApps = installedAlarmApps,
+                    isBatteryUnrestricted = isBatteryUnrestricted
                 )
                 MainScreen(state, actions)
             }
@@ -135,6 +137,7 @@ class MainActivity : ComponentActivity() {
         permissionGranted = manager.isNotificationListenerAccessGranted(listener)
         // Re-read on every resume, so a clock app installed meanwhile appears in the selection.
         installedAlarmApps = AlarmAppCatalog(this).installed()
+        isBatteryUnrestricted = systemSettings.isBatteryUnrestricted()
     }
 
     /** Re-reads the next alarm and re-plans the sunrise timer, so the screen shows what is really scheduled. */

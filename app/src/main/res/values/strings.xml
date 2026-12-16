@@ -41,6 +41,7 @@
     <string name="alarm_apps_empty">No clock apps found</string>
     <string name="battery_row">Battery</string>
     <string name="battery_hint">Set to Unrestricted so alarms aren\'t missed</string>
+    <string name="battery_ok">✓ Unrestricted</string>
 
     <!-- Add light sheet -->
     <string name="searching">Searching…</string>

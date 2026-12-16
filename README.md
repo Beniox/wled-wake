@@ -18,7 +18,7 @@ For local development, build with `./gradlew assembleDebug` and install `app/bui
 
 For a smaller local install, run `./gradlew assembleRelease -PlocalRelease=true`, then `adb install -r app/build/outputs/apk/release/app-release.apk`. This signs the optimized APK with this machine’s debug key so it can update a build installed with the same key. For distribution, build without `localRelease` and sign the APK with a release key.
 
-1. If the red **Alarm detection not allowed** banner shows, tap **Allow** and enable WLED Alarm Sync (listed as **Alarm detection**) in Android settings.
+1. If the red **Alarm detection not allowed** banner shows, tap **Allow** and enable WLED Alarm Sync (listed as **Alarm detection**) in Android settings. On Android 11 and newer this opens the app's own switch. If the switch is greyed out, Android 13+ is blocking it for an app installed from an APK: open App info, tap ⋮ → **Allow restricted settings**, then try again.
 2. Tap **Add light**. The app searches the Wi-Fi for WLED lights; tap one to add it, or type its address. Lights are listed by the name configured in WLED, with the address below. Up to four lights are supported.
 3. In the light’s sheet, choose a **Preset** and set **Brightness**. **Keep current look** leaves the light’s colors and effects in place. **Preview on light** applies the displayed settings immediately. Tap **Done**, or just close the sheet, to keep them for the next alarm.
 4. Switch on **Alarm lights**. Below it, the app shows the next alarm of a selected alarm app when Android reports one. It can be switched on once detection is allowed and a light is added.
