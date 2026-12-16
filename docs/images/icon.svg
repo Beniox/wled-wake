@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 48 48">
+  <!-- Same shapes as app/src/main/res/drawable/ic_launcher_foreground.xml, with rounded corners like a launcher icon. -->
+  <rect width="48" height="48" rx="10.5" fill="#222B45"/>
+  <path fill="#FFD166" d="M8.2,15.5a6.5,6.5 0,0 1,9.3,-6.6l-8.4,8.4a6.5,6.5 0,0 1,-0.9,-1.8z"/>
+  <path fill="#FFD166" d="M39.8,15.5a6.5,6.5 0,0 0,-9.3,-6.6l8.4,8.4a6.5,6.5 0,0 0,0.9,-1.8z"/>
+  <path fill="none" stroke="#FFD166" stroke-width="2.4" stroke-linecap="round" d="M15,38.5l-2.5,3M33,38.5l2.5,3"/>
+  <path fill="#FFD166" d="M10,26a14,14 0,1 0,28,0a14,14 0,1 0,-28,0z"/>
+  <path fill="#2E3A66" d="M12.8,26a11.2,11.2 0,1 0,22.4,0a11.2,11.2 0,1 0,-22.4,0z"/>
+  <path fill="#FF8C42" d="M17.5,29a6.5,6.5 0,0 1,13,0z"/>
+  <path fill="none" stroke="#FF8C42" stroke-width="1.6" stroke-linecap="round" d="M24,18.5v2.2M17.2,21.3l1.5,1.5M30.8,21.3l-1.5,1.5"/>
+  <path fill="#FFD166" d="M15.3,32a1.2,1.2 0,1 0,2.4,0a1.2,1.2 0,1 0,-2.4,0zM19.05,32a1.2,1.2 0,1 0,2.4,0a1.2,1.2 0,1 0,-2.4,0zM22.8,32a1.2,1.2 0,1 0,2.4,0a1.2,1.2 0,1 0,-2.4,0zM26.55,32a1.2,1.2 0,1 0,2.4,0a1.2,1.2 0,1 0,-2.4,0zM30.3,32a1.2,1.2 0,1 0,2.4,0a1.2,1.2 0,1 0,-2.4,0z"/>
+</svg>

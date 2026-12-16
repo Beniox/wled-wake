@@ -1,11 +1,15 @@
-# WLED Alarm Sync
+<p align="center">
+  <img src="docs/images/icon.svg" alt="WLED Alarm Sync icon" width="96" height="96">
+</p>
+
+<h1 align="center">WLED Alarm Sync</h1>
 
 **Wake up to light, not just noise.** When your phone's alarm rings, WLED Alarm Sync turns on your WLED lights. If you like, they can also fade in like a sunrise before the alarm goes off.
 
 <p align="center">
-  <img src="docs/images/main-screen-light.png" alt="Main screen: Alarm lights on, next alarm Thursday 06:30, sunrise 20 minutes before, two lights set up" width="280">
+  <img src="docs/images/main-screen-light.png" alt="Main screen: Alarm lights on, next alarm Thursday 06:30, sunrise 20 minutes before, two lights set up" width="280" height="622">
   &nbsp;&nbsp;
-  <img src="docs/images/main-screen-dark.png" alt="The same screen in dark mode" width="280">
+  <img src="docs/images/main-screen-dark.png" alt="The same screen in dark mode" width="280" height="622">
 </p>
 
 ## The problem
